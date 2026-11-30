@@ -55,6 +55,7 @@ func _ready() -> void:
 	var pause := PauseMenu.new()
 	pause.layer = LAYER_PAUSE
 	pause.font = _palatino()
+	pause.main_menu_requested.connect(_on_main_menu_requested)
 	add_child(pause)
 	SignalBus.game_ended.connect(_on_game_ended)
 	SignalBus.wave_hit.connect(_on_wave_hit_flash)
@@ -253,6 +254,13 @@ func _on_go_to_ocean() -> void:
 	_clear_items()
 	_generate_spawn_distances()
 	GameManager.reset()  # each system resets itself on SignalBus.game_reset
+
+# Quit a run from the pause menu. No ending is recorded.
+func _on_main_menu_requested() -> void:
+	GameManager.abandon_run()
+	_clear_items()
+	get_tree().call_group(&"waves", &"queue_free")
+	_show_menu()
 
 func _make_menu_button(txt: String, font: Font) -> Button:
 	var btn := Button.new()

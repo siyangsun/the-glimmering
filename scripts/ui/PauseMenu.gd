@@ -4,6 +4,8 @@ extends CanvasLayer
 ## it never pops up over the title / ending screens. Pausing freezes the whole
 ## tree (waves, audio, tweens); this node and CursorManager keep running.
 
+signal main_menu_requested
+
 var font: Font = null  # set by Main before this enters the tree
 var _menu: Control
 var _credits: Control
@@ -59,6 +61,9 @@ func _build() -> void:
 	box.add_child(_button("resume", func() -> void: _set_paused(false)))
 	box.add_child(_button("fullscreen", _toggle_fullscreen))
 	box.add_child(_button("credits", func() -> void: _show_credits(true)))
+	box.add_child(_button("back to main menu", func() -> void:
+		_set_paused(false)
+		main_menu_requested.emit()))
 	if not OS.has_feature("web"):  # quit() just kills the canvas in a browser
 		box.add_child(_button("quit", func() -> void: get_tree().quit()))
 

@@ -91,6 +91,11 @@ func reset() -> void:
 	_still_time = 0.0
 	SignalBus.game_reset.emit()
 
+# Drop the current run: every system resets, nothing is saved.
+func abandon_run() -> void:
+	reset()
+	is_playing = false
+
 func _load() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
