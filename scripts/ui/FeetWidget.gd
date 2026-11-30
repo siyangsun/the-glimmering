@@ -56,6 +56,8 @@ func _layout() -> void:
 	_set_over(_region.has_point(get_viewport().get_mouse_position()))
 
 func _set_over(over: bool) -> void:
+	# Only in a run — otherwise the cursor vanishes over this corner in menus.
+	over = over and GameManager.is_playing
 	if over == _over:
 		return
 	_over = over

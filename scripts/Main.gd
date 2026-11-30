@@ -35,6 +35,8 @@ const LAYER_MENU: int            = 60
 const LAYER_LOST_AND_FOUND: int  = 61
 const LAYER_PAUSE: int           = 62
 
+const LAF_ROW_SIZE: Vector2 = Vector2(520.0, 72.0)
+
 const FloatingItem = preload("res://scripts/world/FloatingItem.gd")
 const PaperBoat = preload("res://scripts/world/PaperBoat.gd")
 const PauseMenu = preload("res://scripts/ui/PauseMenu.gd")
@@ -314,16 +316,20 @@ func _show_lost_and_found() -> void:
 	title.add_theme_font_size_override(&"font_size", 28)
 	root.add_child(title)
 
-	var item_y: float = 0.26
+	var list := VBoxContainer.new()
+	list.set_anchors_preset(Control.PRESET_CENTER)
+	list.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	list.grow_vertical = Control.GROW_DIRECTION_BOTH
+	list.add_theme_constant_override(&"separation", 8)
+	root.add_child(list)
+
 	var has_items: bool = false
 
 	for id: StringName in ItemManager.CATALOG:
 		if not ItemManager.is_collected(id):
 			continue
 		has_items = true
-		var entry := _build_laf_entry(id, font, item_y)
-		root.add_child(entry)
-		item_y += 0.105
+		list.add_child(_build_laf_entry(id, font))
 
 	if not has_items:
 		var empty := Label.new()
@@ -349,81 +355,63 @@ func _show_lost_and_found() -> void:
 	btn_back.pressed.connect(laf_layer.queue_free)
 	root.add_child(btn_back)
 
-func _build_laf_entry(id: StringName, font: Font, anchor_top: float) -> Control:
-	var catalog: Dictionary = ItemManager.CATALOG
-	var info: Dictionary = catalog[id]
-	var entry := Control.new()
-	entry.anchor_left   = 0.5
-	entry.anchor_right  = 0.5
-	entry.anchor_top    = anchor_top
-	entry.anchor_bottom = anchor_top
-	entry.offset_left   = -220.0
-	entry.offset_right  =  220.0
-	entry.offset_top    = -30.0
-	entry.offset_bottom =  30.0
-	entry.mouse_filter  = Control.MOUSE_FILTER_IGNORE
+# The whole row is one toggle button; everything on it is display only.
+func _build_laf_entry(id: StringName, font: Font) -> Button:
+	var info: Dictionary = ItemManager.CATALOG[id]
+	var row := Button.new()
+	row.toggle_mode = true
+	row.button_pressed = ItemManager.is_enabled(id)
+	row.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS  # react on press, not release
+	row.focus_mode = Control.FOCUS_NONE
+	row.custom_minimum_size = LAF_ROW_SIZE
+	# state -> background alpha: hover brightens, equipped stays lit.
+	var shades: Dictionary = {&"normal": 0.0, &"hover": 0.09, &"pressed": 0.14, &"hover_pressed": 0.22}
+	for state: StringName in shades:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(0.7, 0.85, 1.0, shades[state])
+		box.set_corner_radius_all(6)
+		row.add_theme_stylebox_override(state, box)
 
-	# Item sprite — click to grab (equip); shows the handclosed grab cursor.
-	var icon: TextureRect = null
 	var tex_path: String = info["sprite"]
 	if ResourceLoader.exists(tex_path):
-		icon = TextureRect.new()
+		var icon := TextureRect.new()
 		icon.texture = load(tex_path)
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.offset_left   = -220.0
-		icon.offset_top    = -24.0
-		icon.offset_right  = -160.0
-		icon.offset_bottom =  24.0
-		entry.add_child(icon)
+		icon.position = Vector2(12.0, 12.0)
+		icon.size = Vector2(60.0, 48.0)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon)
 
-	# Name + description
 	var name_label := Label.new()
 	name_label.text = info["name"]
-	name_label.offset_left   = -148.0
-	name_label.offset_top    = -28.0
-	name_label.offset_right  =  140.0
-	name_label.offset_bottom = -4.0
+	name_label.position = Vector2(88.0, 10.0)
 	name_label.add_theme_font_override(&"font", font)
-	name_label.add_theme_font_size_override(&"font_size", 18)
-	entry.add_child(name_label)
+	name_label.add_theme_font_size_override(&"font_size", 20)
+	row.add_child(name_label)
 
 	var desc_label := Label.new()
 	desc_label.text = info["description"]
-	desc_label.offset_left   = -148.0
-	desc_label.offset_top    =  0.0
-	desc_label.offset_right  =  140.0
-	desc_label.offset_bottom =  28.0
+	desc_label.position = Vector2(88.0, 40.0)
 	desc_label.add_theme_font_override(&"font", font)
-	desc_label.add_theme_font_size_override(&"font_size", 13)
+	desc_label.add_theme_font_size_override(&"font_size", 15)
 	desc_label.modulate = Color(0.7, 0.7, 0.7)
-	entry.add_child(desc_label)
+	row.add_child(desc_label)
 
-	# Enable toggle
-	var toggle := CheckBox.new()
-	toggle.button_pressed = ItemManager.is_enabled(id)
-	toggle.offset_left   =  148.0
-	toggle.offset_top    = -16.0
-	toggle.offset_right  =  220.0
-	toggle.offset_bottom =  16.0
-	toggle.add_theme_font_override(&"font", font)
-	toggle.toggled.connect(func(on: bool) -> void: ItemManager.set_enabled(id, on))
-	entry.add_child(toggle)
+	var check := CheckBox.new()
+	check.button_pressed = row.button_pressed
+	check.position = Vector2(LAF_ROW_SIZE.x - 44.0, 20.0)
+	check.scale = Vector2(1.3, 1.3)
+	check.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	check.focus_mode = Control.FOCUS_NONE
+	row.add_child(check)
 
-	# Click the sprite to equip it — plain default cursor (hand / handend), no grab.
-	if icon:
-		icon.mouse_filter = Control.MOUSE_FILTER_STOP
-		icon.gui_input.connect(func(event: InputEvent) -> void:
-			if not event is InputEventMouseButton:
-				return
-			var mb := event as InputEventMouseButton
-			if mb.button_index != MOUSE_BUTTON_LEFT or not mb.pressed:
-				return
-			var new_state: bool = not ItemManager.is_enabled(id)
-			ItemManager.set_enabled(id, new_state)
-			toggle.set_pressed_no_signal(new_state))
+	row.toggled.connect(func(on: bool) -> void:
+		ItemManager.set_enabled(id, on)
+		check.set_pressed_no_signal(on))
 
-	return entry
+	return row
 
 # ── Game lifecycle ────────────────────────────────────────────────────────────
 
