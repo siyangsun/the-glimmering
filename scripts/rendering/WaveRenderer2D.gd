@@ -77,7 +77,7 @@ const _SAND_MID_ALPHA: float  = 0.40  # halfway up the gradient; higher = fades 
 
 # Footstep puddles: big ripples centred just below the screen, on the stepping side,
 # so their upper arcs spread into view. Only in the first few metres. Share the rain ripples' update and drawing.
-const _STEP_MAX_DIST: float   = 3.0   # metres from shore
+const _STEP_MAX_DIST: float   = 5.0   # metres from shore
 const _STEP_LIFE: float       = 1.1
 const _STEP_RADIUS_FRAC: float = 0.20  # of viewport width, fully expanded
 const _STEP_SIDE_FRAC: float  = 0.17  # left/right of centre, of viewport width
