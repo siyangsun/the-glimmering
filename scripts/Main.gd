@@ -258,6 +258,15 @@ func _show_menu(end_msg: String = "", epitaph: String = "") -> void:
 	btn_laf.offset_bottom =  20.0
 	btn_laf.pressed.connect(_show_lost_and_found)
 	center.add_child(btn_laf)
+
+	if not OS.has_feature("web"):  # quit() just kills the canvas in a browser
+		var btn_quit := _make_menu_button("quit", font)
+		btn_quit.anchor_top    = top_offset + 0.18
+		btn_quit.anchor_bottom = top_offset + 0.18
+		btn_quit.offset_top    = -20.0
+		btn_quit.offset_bottom =  20.0
+		btn_quit.pressed.connect(func() -> void: get_tree().quit())
+		center.add_child(btn_quit)
 	_fade_in(_menu_layer)
 
 func _on_go_to_ocean() -> void:
