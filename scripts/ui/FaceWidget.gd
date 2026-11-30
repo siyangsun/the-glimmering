@@ -37,7 +37,8 @@ const BLOW_PAUSE: float   = 0.2  # rest after each wobble
 const BLOW_CYCLE: float   = (BLOW_WOBBLE + BLOW_PAUSE) * 2.0
 const BLOW_SHAKE_X: float = 2.0
 const BLOW_SHAKE_Y: float = 6.0
-const EAR_NUDGE_PX: float = 1.0  # one-frame sideways knock when an ear is smacked
+const EAR_NUDGE_PX: float = 3.0     # sideways knock when an ear is smacked
+const EAR_NUDGE_TIME: float = 0.06  # seconds; a single frame was too brief to see
 
 # Nose spray grows with the drown meter, in steps (changing `amount` restarts the drops).
 const SNOT_STEPS: int          = 4
@@ -67,7 +68,8 @@ var _pat_time: float = 0.0
 var _wiggle: Tween
 var _eyes_shut: bool = false
 var _blow_time: float = 0.0  # position within the shake cycle; 0 = at rest
-var _ear_nudge: float = 0.0  # applied for one frame, then cleared
+var _ear_nudge: float = 0.0       # signed offset of the last ear knock
+var _ear_nudge_left: float = 0.0  # seconds it still applies
 var _eyes_wiping_prev: bool = false
 var _nose_particles: CPUParticles2D
 var _left_ear_particles: CPUParticles2D
@@ -272,8 +274,8 @@ func _shake_head(delta: float) -> void:
 	var t: float = fmod(_blow_time, BLOW_CYCLE * 0.5)
 	var wave: float = sin(t / BLOW_WOBBLE * TAU) if t < BLOW_WOBBLE else 0.0
 	var blow: Vector2 = Vector2(0.0, wave * BLOW_SHAKE_Y) if second else Vector2(wave * BLOW_SHAKE_X, 0.0)
-	position = blow + Vector2(_ear_nudge, 0.0)
-	_ear_nudge = 0.0
+	position = blow + Vector2(_ear_nudge if _ear_nudge_left > 0.0 else 0.0, 0.0)
+	_ear_nudge_left -= delta
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
@@ -338,9 +340,11 @@ func _click_anim(reg: FaceRegion) -> void:
 		&"clear_left_ear":
 			AudioManager.play_ear_smack(false, ImpairmentSystem.left_ear_impaired)
 			_ear_nudge = EAR_NUDGE_PX  # knocked away from the hit
+			_ear_nudge_left = EAR_NUDGE_TIME
 		&"clear_right_ear":
 			AudioManager.play_ear_smack(true, ImpairmentSystem.right_ear_impaired)
 			_ear_nudge = -EAR_NUDGE_PX
+			_ear_nudge_left = EAR_NUDGE_TIME
 	SignalBus.action_performed.emit(reg.action)
 	if fire_particles:
 		reg.particles.restart()
