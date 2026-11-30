@@ -9,6 +9,9 @@ const EYE_TALL_BONUS: float = 1.0  # extra eye damage scaling with wave height /
 const EYE_STAGGER_MULT: float = 1.5  # extra eye damage while knocked down
 const EYE_SPRAY_PER_METRE: float = 16.0  # light eye damage from waves too small for a full splash
 const EYE_MAX: float = 100.0
+# Splash damage eases in with distance from shore.
+const EYE_EARLY_MULT: float = 0.35  # share of full splash damage at the shoreline
+const EYE_FULL_DIST: float  = 40.0  # metres; full damage from here out
 const EYE_RECOVERY_RATE: float = 1.5  # points/s — only active when below threshold
 const EYE_RECOVERY_MAX: float = 60.0  # stops auto-recovering at or above this value
 
@@ -65,7 +68,8 @@ func _on_wave_hit(wave_data: WaveData) -> void:
 		# Taller waves splash more into the eyes; more still while knocked down.
 		var tall_mult: float = 1.0 + EYE_TALL_BONUS * clampf(effective_height / player_h, 0.0, 1.0)
 		var stagger_mult: float = EYE_STAGGER_MULT if StaggerSystem.is_knocked_down else 1.0
-		var eye_dmg: float = wave_data.force * EYE_DAMAGE_PER_FORCE * tall_mult * stagger_mult * (SHIELD_FACTOR if eyes_shielded else 1.0) * goggle_factor
+		var early_mult: float = lerpf(EYE_EARLY_MULT, 1.0, clampf(GameManager.distance / EYE_FULL_DIST, 0.0, 1.0))
+		var eye_dmg: float = wave_data.force * EYE_DAMAGE_PER_FORCE * tall_mult * stagger_mult * (SHIELD_FACTOR if eyes_shielded else 1.0) * goggle_factor * early_mult
 		eyes_value = minf(eyes_value + eye_dmg, EYE_MAX)
 	else:
 		# Sea spray: small waves still flick a little water in the eyes. Light enough

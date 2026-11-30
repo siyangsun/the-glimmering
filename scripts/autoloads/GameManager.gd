@@ -52,8 +52,11 @@ func _process(delta: float) -> void:
 			SignalBus.game_ended.emit(&"arrival")
 
 func water_level() -> float:
+	return water_level_at(distance)
+
+func water_level_at(shore_dist: float) -> float:
 	var ramp: float = STONES_DEPTH_DISTANCE if ItemManager.is_enabled(&"pocketstones") else GOAL_DISTANCE
-	return minf((distance / ramp) * WATER_LEVEL_MAX, WATER_LEVEL_MAX)
+	return minf((shore_dist / ramp) * WATER_LEVEL_MAX, WATER_LEVEL_MAX)
 
 func player_height() -> float:
 	return KNOCKED_HEIGHT if StaggerSystem.is_knocked_down else STANDING_HEIGHT

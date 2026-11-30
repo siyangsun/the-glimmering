@@ -1,7 +1,10 @@
 extends Node
 
+const PlayerController = preload("res://scripts/PlayerController.gd")
 const PLAYER_SPEED: float = 1.5  # m/s reference for Doppler calculation
 const WAVE_SCENE: PackedScene = preload("res://scenes/Wave.tscn")
+
+const CALM_DIST: float = 10.0  # m — no Medium waves may hit a standing player closer in
 
 var _timer: float = 2.0  # short initial delay so first wave arrives quickly
 
@@ -10,8 +13,19 @@ func _process(delta: float) -> void:
 		return
 	_timer -= delta
 	if _timer <= 0.0:
-		spawn_wave(WavePhysics.rayleigh_height())
+		spawn_wave(_calm_limited(WavePhysics.rayleigh_height()))
 		_timer = WavePhysics.next_interval(GameManager.water_level(), PLAYER_SPEED)
+
+# Caps a random wave that will arrive inside the calm stretch. Decided at spawn, so
+# a wave never changes size on its way in.
+func _calm_limited(height: float) -> float:
+	var walk: float = PlayerController.BASE_SPEED if Input.is_action_pressed(&"walk_forward") else 0.0
+	var closing: float = WavePhysics.wave_speed(GameManager.water_level()) + walk
+	var hit_dist: float = GameManager.distance + walk * Wave.SPAWN_DISTANCE / closing
+	if hit_dist >= CALM_DIST:
+		return height
+	var medium: float = WavePhysics.CAT_MEDIUM_FRAC * GameManager.STANDING_HEIGHT
+	return minf(height, medium - GameManager.water_level_at(CALM_DIST) - 0.01)
 
 func spawn_wave(height: float) -> void:
 	var wave := WaveData.new()
