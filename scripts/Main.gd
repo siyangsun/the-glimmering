@@ -36,10 +36,16 @@ const LAYER_LOST_AND_FOUND: int  = 61
 const LAYER_PAUSE: int           = 62
 
 const LAF_ROW_SIZE: Vector2 = Vector2(520.0, 72.0)
+const FADE_TIME: float = 0.3  # menu screens fade in and out
+
+# TeX Gyre Pagella, a free Palatino. Bundled so every platform shows the same type.
+const FONT_REGULAR: Font = preload("res://assets/fonts/texgyrepagella-regular.otf")
+const FONT_ITALIC: Font = preload("res://assets/fonts/texgyrepagella-italic.otf")
 
 const FloatingItem = preload("res://scripts/world/FloatingItem.gd")
 const PaperBoat = preload("res://scripts/world/PaperBoat.gd")
 const PauseMenu = preload("res://scripts/ui/PauseMenu.gd")
+const MenuStyle = preload("res://scripts/ui/MenuStyle.gd")
 
 # ── Item spawning ─────────────────────────────────────────────────────────────
 # Distances from shore at which items appear (ahead of the player by SPAWN_AHEAD).
@@ -59,7 +65,7 @@ func _ready() -> void:
 	_build_vfx()
 	var pause := PauseMenu.new()
 	pause.layer = LAYER_PAUSE
-	pause.font = _palatino()
+	pause.font = FONT_REGULAR
 	pause.main_menu_requested.connect(_on_main_menu_requested)
 	add_child(pause)
 	SignalBus.game_ended.connect(_on_game_ended)
@@ -157,7 +163,7 @@ func _show_intro() -> void:
 	title.set_anchors_preset(Control.PRESET_FULL_RECT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.add_theme_font_override(&"font", _palatino_italic())
+	title.add_theme_font_override(&"font", FONT_ITALIC)
 	title.add_theme_font_size_override(&"font_size", 32)
 	title.modulate.a = 0.0
 	layer.add_child(title)
@@ -181,7 +187,7 @@ func _show_menu(end_msg: String = "", epitaph: String = "") -> void:
 	if _menu_layer and is_instance_valid(_menu_layer):
 		_menu_layer.queue_free()
 
-	var font := _palatino()
+	var font := FONT_REGULAR
 
 	_menu_layer = CanvasLayer.new()
 	_menu_layer.layer = LAYER_MENU
@@ -231,7 +237,7 @@ func _show_menu(end_msg: String = "", epitaph: String = "") -> void:
 		ep_label.offset_bottom =  70.0
 		ep_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ep_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ep_label.add_theme_font_override(&"font", _palatino_italic())
+		ep_label.add_theme_font_override(&"font", FONT_ITALIC)
 		ep_label.add_theme_font_size_override(&"font_size", 18)
 		ep_label.modulate = Color(0.82, 0.82, 0.82)
 		center.add_child(ep_label)
@@ -252,10 +258,11 @@ func _show_menu(end_msg: String = "", epitaph: String = "") -> void:
 	btn_laf.offset_bottom =  20.0
 	btn_laf.pressed.connect(_show_lost_and_found)
 	center.add_child(btn_laf)
+	_fade_in(_menu_layer)
 
 func _on_go_to_ocean() -> void:
 	if _menu_layer and is_instance_valid(_menu_layer):
-		_menu_layer.queue_free()
+		_fade_out(_menu_layer)
 		_menu_layer = null
 	_clear_items()
 	_generate_spawn_distances()
@@ -277,12 +284,29 @@ func _make_menu_button(txt: String, font: Font) -> Button:
 	btn.add_theme_font_size_override(&"font_size", 20)
 	btn.offset_left   = -120.0
 	btn.offset_right  =  120.0
+	MenuStyle.apply(btn)
 	return btn
+
+# CanvasLayers have no modulate, so fade their top-level controls.
+func _fade_in(layer: CanvasLayer) -> void:
+	for c: Control in layer.get_children():
+		c.modulate.a = 0.0
+		c.create_tween().tween_property(c, "modulate:a", 1.0, FADE_TIME)
+
+# Fades, then frees the layer.
+func _fade_out(layer: CanvasLayer) -> void:
+	var t := layer.create_tween().set_parallel()
+	for c: Control in layer.get_children():
+		t.tween_property(c, "modulate:a", 0.0, FADE_TIME)
+	t.chain().tween_callback(layer.queue_free)
+	var blocker := Control.new()  # swallows clicks so nothing fires twice mid-fade
+	blocker.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(blocker)
 
 # ── Lost and Found ────────────────────────────────────────────────────────────
 
 func _show_lost_and_found() -> void:
-	var font := _palatino()
+	var font := FONT_REGULAR
 
 	var laf_layer := CanvasLayer.new()
 	laf_layer.layer = LAYER_LOST_AND_FOUND
@@ -352,8 +376,9 @@ func _show_lost_and_found() -> void:
 	btn_back.anchor_bottom = 0.82
 	btn_back.offset_top    = -20.0
 	btn_back.offset_bottom =  20.0
-	btn_back.pressed.connect(laf_layer.queue_free)
+	btn_back.pressed.connect(_fade_out.bind(laf_layer))
 	root.add_child(btn_back)
+	_fade_in(laf_layer)
 
 # The whole row is one toggle button; everything on it is display only.
 func _build_laf_entry(id: StringName, font: Font) -> Button:
@@ -515,23 +540,11 @@ func _build_vfx() -> void:
 	lens_layer.add_child(_goggle_lens)
 
 func _apply_font() -> void:
-	var font := _palatino()
 	await get_tree().process_frame
-	_set_font_recursive(get_tree().root, font)
+	_set_font_recursive(get_tree().root, FONT_REGULAR)
 
 func _set_font_recursive(node: Node, font: Font) -> void:
 	if node is Label:
 		(node as Label).add_theme_font_override(&"font", font)
 	for child in node.get_children():
 		_set_font_recursive(child, font)
-
-func _palatino() -> SystemFont:
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Palatino Linotype"])
-	return font
-
-func _palatino_italic() -> SystemFont:
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Palatino Linotype"])
-	font.font_italic = true
-	return font

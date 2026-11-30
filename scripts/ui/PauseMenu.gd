@@ -4,6 +4,8 @@ extends CanvasLayer
 ## it never pops up over the title / ending screens. Pausing freezes the whole
 ## tree (waves, audio, tweens); this node and CursorManager keep running.
 
+const MenuStyle = preload("res://scripts/ui/MenuStyle.gd")
+
 signal main_menu_requested
 
 var font: Font = null  # set by Main before this enters the tree
@@ -78,6 +80,7 @@ func _button(text: String, on_press: Callable) -> Button:
 	btn.add_theme_font_override(&"font", font)
 	btn.add_theme_font_size_override(&"font_size", 20)
 	btn.pressed.connect(on_press)
+	MenuStyle.apply(btn)
 	return btn
 
 ## Godot is MIT: the notice must ship with the game. Short credit first, full text

@@ -2329,3 +2329,8 @@ misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
 
+
+
+TeX Gyre Pagella font (GUST e-foundry)
+Distributed under the GUST Font License.
+https://www.gust.org.pl/projects/e-foundry/licenses

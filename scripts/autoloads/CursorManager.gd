@@ -47,7 +47,7 @@ const _SPRITES: Dictionary = {
 
 # cursor name -> hotspot in that sprite's own (unscaled) pixels
 const _HOTSPOTS: Dictionary = {
-	&"hand":        Vector2(3, 3),
+	&"hand":        Vector2(13, 1),   # middle fingertip
 	&"handclosed":  Vector2(3, 3),
 	&"handclosed2": Vector2(3, 3),
 	&"reach":       Vector2(32, 3),
@@ -58,9 +58,9 @@ const _HOTSPOTS: Dictionary = {
 	&"pinch2":       Vector2(3, 3),
 	&"smack":        Vector2(4, 4),
 	&"smack2":       Vector2(4, 4),
-	&"drownedhand":  Vector2(3, 3),
-	&"drownedhand2": Vector2(3, 3),
-	&"handend":      Vector2(3, 3),
+	&"drownedhand":  Vector2(6, 2),
+	&"drownedhand2": Vector2(3, 2),
+	&"handend":      Vector2(13, 1),
 }
 
 var _textures: Dictionary = {}
