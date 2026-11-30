@@ -37,6 +37,7 @@ const BLOW_PAUSE: float   = 0.2  # rest after each wobble
 const BLOW_CYCLE: float   = (BLOW_WOBBLE + BLOW_PAUSE) * 2.0
 const BLOW_SHAKE_X: float = 2.0
 const BLOW_SHAKE_Y: float = 6.0
+const EAR_NUDGE_PX: float = 1.0  # one-frame sideways knock when an ear is smacked
 
 # Nose spray grows with the drown meter, in steps (changing `amount` restarts the drops).
 const SNOT_STEPS: int          = 4
@@ -66,6 +67,7 @@ var _pat_time: float = 0.0
 var _wiggle: Tween
 var _eyes_shut: bool = false
 var _blow_time: float = 0.0  # position within the shake cycle; 0 = at rest
+var _ear_nudge: float = 0.0  # applied for one frame, then cleared
 var _eyes_wiping_prev: bool = false
 var _nose_particles: CPUParticles2D
 var _left_ear_particles: CPUParticles2D
@@ -269,7 +271,9 @@ func _shake_head(delta: float) -> void:
 	var second: bool = _blow_time >= BLOW_CYCLE * 0.5
 	var t: float = fmod(_blow_time, BLOW_CYCLE * 0.5)
 	var wave: float = sin(t / BLOW_WOBBLE * TAU) if t < BLOW_WOBBLE else 0.0
-	position = Vector2(0.0, wave * BLOW_SHAKE_Y) if second else Vector2(wave * BLOW_SHAKE_X, 0.0)
+	var blow: Vector2 = Vector2(0.0, wave * BLOW_SHAKE_Y) if second else Vector2(wave * BLOW_SHAKE_X, 0.0)
+	position = blow + Vector2(_ear_nudge, 0.0)
+	_ear_nudge = 0.0
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
@@ -331,8 +335,12 @@ func _click_anim(reg: FaceRegion) -> void:
 	# Ear smack sound — read the wet state before action_performed clears it.
 	# (Rub-eyes is driven by the wiping state in _process so it can fade on release.)
 	match reg.action:
-		&"clear_left_ear":  AudioManager.play_ear_smack(false, ImpairmentSystem.left_ear_impaired)
-		&"clear_right_ear": AudioManager.play_ear_smack(true, ImpairmentSystem.right_ear_impaired)
+		&"clear_left_ear":
+			AudioManager.play_ear_smack(false, ImpairmentSystem.left_ear_impaired)
+			_ear_nudge = EAR_NUDGE_PX  # knocked away from the hit
+		&"clear_right_ear":
+			AudioManager.play_ear_smack(true, ImpairmentSystem.right_ear_impaired)
+			_ear_nudge = -EAR_NUDGE_PX
 	SignalBus.action_performed.emit(reg.action)
 	if fire_particles:
 		reg.particles.restart()
