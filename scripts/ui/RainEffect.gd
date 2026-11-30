@@ -4,9 +4,9 @@ extends CPUParticles2D
 # equipped. Emits from a wide box just above the top of the viewport. Purely
 # visual; toggles itself on the item + play state.
 
-const DROP_COUNT: int = 240
-const FALL_SPEED_MIN: float = 900.0
-const FALL_SPEED_MAX: float = 1300.0
+const DROP_COUNT: int = 400
+const FALL_SPEED_MIN: float = 600.0
+const FALL_SPEED_MAX: float = 1500.0
 const DROP_COLOR: Color = Color(0.62, 0.76, 1.0, 0.5)
 
 func _ready() -> void:
@@ -25,9 +25,9 @@ func _ready() -> void:
 	scale_amount_min = 0.8
 	scale_amount_max = 1.7
 	color = DROP_COLOR
-	# Vary lifetimes so a good share of drops die early — landing in the lower ~40%
-	# of the screen — while the rest fall all the way through.
-	lifetime_randomness = 0.58
+	# Vary lifetimes so about half the drops die early — landing anywhere from around
+	# the horizon down — while the rest fall all the way through.
+	lifetime_randomness = 0.7
 	color_ramp = _make_fade_ramp()
 	emitting = false
 	_resize()

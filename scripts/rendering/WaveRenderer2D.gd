@@ -50,19 +50,21 @@ const _SPLASH_COLOR: Color      = Color(0.96, 0.98, 1.00)
 var _splash_blobs: Array = []
 
 # Rain ripples on the calm water. Drawn under the waves (so a passing wave hides
-# them), projected onto the water plane — bigger up close, smaller far off. Only
-# a few at once and never far out. Spawned while the rainstick is equipped.
+# them), projected onto the water plane — bigger up close, smaller far off. A few
+# nearby, many more small flat ones in the distance. Spawned with the rainstick.
 const _RIPPLE_LIFE: float         = 0.9    # seconds per ripple
 const _RIPPLE_MAX_R: float        = 0.30   # world metres — fully expanded ring radius
 const _RIPPLE_MIN_DIST: float     = 1.2    # metres ahead of the player
 const _RIPPLE_MAX_DIST: float     = 6.0
+const _RIPPLE_FAR_DIST: float     = 25.0
+const _RIPPLE_FAR_CHANCE: float   = 0.75   # share of spawns landing beyond MAX_DIST
 # Vertical squash follows the viewing foreshortening (eye_y / dist), so far/small
 # ripples read as thin flat ellipses and near ones are rounder.
 const _RIPPLE_SQUASH_MIN: float   = 0.06   # farthest / flattest
 const _RIPPLE_SQUASH_MAX: float   = 0.5    # nearest / roundest
-const _RIPPLE_MAX_COUNT: int      = 7
-const _RIPPLE_INTERVAL_MIN: float = 0.12
-const _RIPPLE_INTERVAL_MAX: float = 0.40
+const _RIPPLE_MAX_COUNT: int      = 30
+const _RIPPLE_INTERVAL_MIN: float = 0.03
+const _RIPPLE_INTERVAL_MAX: float = 0.10
 const _RIPPLE_COLOR: Color        = Color(0.85, 0.92, 1.0)
 
 var _ripples: Array = []
@@ -332,7 +334,9 @@ func _update_ripples(delta: float) -> void:
 		if _ripple_timer <= 0.0:
 			_ripple_timer = randf_range(_RIPPLE_INTERVAL_MIN, _RIPPLE_INTERVAL_MAX)
 			if _ripples.size() < _RIPPLE_MAX_COUNT:
-				var d: float = randf_range(_RIPPLE_MIN_DIST, _RIPPLE_MAX_DIST)
+				var far: bool = randf() < _RIPPLE_FAR_CHANCE
+				var d: float = randf_range(_RIPPLE_MAX_DIST, _RIPPLE_FAR_DIST) if far \
+					else randf_range(_RIPPLE_MIN_DIST, _RIPPLE_MAX_DIST)
 				_ripples.append({ "dist": d, "lateral": randf_range(-0.8, 0.8) * d, "age": 0.0 })
 	var i: int = _ripples.size() - 1
 	while i >= 0:
