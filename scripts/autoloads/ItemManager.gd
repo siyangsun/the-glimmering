@@ -3,28 +3,28 @@ extends Node
 const CATALOG: Dictionary = {
 	&"goggles": {
 		"name": "goggles",
-		"description": "keeps the water out of your eyes.",
+		"description": "should keep some water out of your eyes",
 		"sprite": "res://assets/sprites/goggles.png",
 	},
 	&"pocketstones": {
 		"name": "pocket stones",
-		"description": "some rocks somebody must've thought were cool.",
+		"description": "shiny, but the weight adds up",
 		"sprite": "res://assets/sprites/pocketstones.png",
 		"always_available": true,  # in the lost and found from the start; never spawns
 	},
 	&"paperboat": {
 		"name": "paper boat",
-		"description": "a kid might've made this on a field trip.",
+		"description": "a kid probably made this on a field trip",
 		"sprite": "res://assets/sprites/paperboat.png",
 	},
 	&"strangewig": {
 		"name": "strange wig",
-		"description": "found tangled in the tide, still a little wet.",
+		"description": "found tangled in the tide, still pretty wet",
 		"sprite": "res://assets/sprites/strangewigfloat.png",
 	},
 	&"rainstick": {
 		"name": "rainstick",
-		"description": "seems like a native american artifact.",
+		"description": "seems like a native american artifact",
 		"sprite": "res://assets/sprites/rainstick.png",
 	},
 }
