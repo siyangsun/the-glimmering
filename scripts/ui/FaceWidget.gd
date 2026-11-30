@@ -38,6 +38,12 @@ const BLOW_CYCLE: float   = (BLOW_WOBBLE + BLOW_PAUSE) * 2.0
 const BLOW_SHAKE_X: float = 2.0
 const BLOW_SHAKE_Y: float = 6.0
 
+# Nose spray grows with the drown meter, in steps (changing `amount` restarts the drops).
+const SNOT_STEPS: int          = 4
+const SNOT_PER_STEP: int       = 24    # drops; 96 at the top step
+const SNOT_SPEED_CALM: float   = 110.0 # max launch speed, drown meter near empty
+const SNOT_SPEED_DROWN: float  = 240.0 # max launch speed, drown meter full
+
 const _FACE_PX: Vector2 = Vector2(64.0, 64.0)
 const _EYE_PX: Vector2  = Vector2(20.0, 12.0)
 const _NOSE_PX: Vector2 = Vector2(28.0, 24.0)
@@ -101,7 +107,9 @@ func _ready() -> void:
 	_strangewig.material = ripple
 	add_child(_strangewig)
 
-	_nose_particles = _make_particles(Vector2(0.0, 1.0), 50.0, 10)
+	_nose_particles = _make_particles(Vector2(0.0, 1.0), 65.0, SNOT_PER_STEP)
+	_nose_particles.one_shot      = false  # a steady stream, not bursts
+	_nose_particles.explosiveness = 0.1
 	# Nose drip reads as a persistent clogged-nose runoff — make it heavier and
 	# more visible than the ear bursts: bigger, opaque, longer-lived drops.
 	_nose_particles.scale_amount_min = 3.5
@@ -224,7 +232,10 @@ func _process(delta: float) -> void:
 	CursorManager.squashed = GameManager.is_playing and _strangewig.visible \
 		and (_pat_held or _pat_time > 0.0)
 
-	_nose_particles.amount = clampi(roundi(DrownMeter.value * 24.0), 4, 24)
+	var snot: int = clampi(ceili(DrownMeter.value * SNOT_STEPS), 1, SNOT_STEPS) * SNOT_PER_STEP
+	if _nose_particles.amount != snot:  # even re-assigning the same value can reset drops
+		_nose_particles.amount = snot
+	_nose_particles.initial_velocity_max = lerpf(SNOT_SPEED_CALM, SNOT_SPEED_DROWN, DrownMeter.value)
 	_nose_particles.emitting = DrownMeter.value > 0.0
 
 	# A release we never saw (mouse let go while paused, or outside the window)
