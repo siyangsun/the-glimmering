@@ -67,6 +67,22 @@ const _RIPPLE_INTERVAL_MIN: float = 0.015
 const _RIPPLE_INTERVAL_MAX: float = 0.05
 const _RIPPLE_COLOR: Color        = Color(0.85, 0.92, 1.0)
 
+# Sand underfoot at the start: a gradient on the bottom of the screen that slides
+# out of view as the player wades off the shore.
+const _SAND_COLOR: Color      = Color(0.84, 0.73, 0.46)
+const _SAND_GONE_DIST: float  = 10.0  # metres from shore where it has fully left
+const _SAND_HEIGHT_FRAC: float = 0.42  # of viewport height, at the shoreline
+const _SAND_ALPHA: float      = 0.85  # at the very bottom
+const _SAND_MID_ALPHA: float  = 0.40  # halfway up the gradient; higher = fades more evenly
+
+# Footstep puddles: big ripples centred just below the screen, on the stepping side,
+# so their upper arcs spread into view. Only in the first few metres. Share the rain ripples' update and drawing.
+const _STEP_MAX_DIST: float   = 3.0   # metres from shore
+const _STEP_LIFE: float       = 1.1
+const _STEP_RADIUS_FRAC: float = 0.20  # of viewport width, fully expanded
+const _STEP_SIDE_FRAC: float  = 0.17  # left/right of centre, of viewport width
+const _STEP_Y_FRAC: float     = 1.05  # centre, of viewport height; > 1 is off screen
+
 var _ripples: Array = []
 var _ripple_timer: float = 0.0
 
@@ -77,6 +93,7 @@ var _horizon_col: Color = SKY_HORIZON
 func _ready() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	SignalBus.wave_hit.connect(_on_wave_hit_splash)
+	SignalBus.foot_landed.connect(_on_foot_landed)
 
 func _on_wave_hit_splash(wave_data: WaveData) -> void:
 	var unsubmerged_h: float = GameManager.unsubmerged_height()
@@ -148,6 +165,7 @@ func _draw() -> void:
 	var sky_cols := PackedColorArray([sky_top, sky_top, _horizon_col, _horizon_col])
 	draw_polygon(sky_pts, sky_cols)
 	_draw_water_surface(vw, vh, horizon_px, eye_y)
+	_draw_sand(vw, vh)
 	_draw_ripples(vw, focal, horizon_px, eye_y)
 
 	var waves: Array = get_tree().get_nodes_in_group(&"waves")
@@ -218,6 +236,24 @@ func _draw_water_surface(vw: float, vh: float, horizon_px: float, eye_y: float) 
 		var col_bot: Color = OCEAN_TINT.lerp(_horizon_col, h_bot)
 		var tint := PackedColorArray([col_top, col_top, col_bot, col_bot])
 		draw_polygon(points, tint, uvs, _WATER_TEX)
+
+func _draw_sand(vw: float, vh: float) -> void:
+	var gone: float = GameManager.distance / _SAND_GONE_DIST
+	if gone >= 1.0:
+		return
+	var height: float = vh * _SAND_HEIGHT_FRAC
+	var top: float = vh - height * (1.0 - gone)  # slides down, off the bottom edge
+	var mid: float = top + height * 0.5
+	var clear := Color(_SAND_COLOR, 0.0)
+	var faint := Color(_SAND_COLOR, _SAND_MID_ALPHA)
+	var solid := Color(_SAND_COLOR, _SAND_ALPHA)
+	draw_polygon(
+		PackedVector2Array([Vector2(0.0, top), Vector2(vw, top), Vector2(vw, mid), Vector2(0.0, mid)]),
+		PackedColorArray([clear, clear, faint, faint]))
+	draw_polygon(
+		PackedVector2Array([Vector2(0.0, mid), Vector2(vw, mid),
+							Vector2(vw, top + height), Vector2(0.0, top + height)]),
+		PackedColorArray([faint, faint, solid, solid]))
 
 # ── Waves ────────────────────────────────────────────────────────────────────
 
@@ -337,26 +373,39 @@ func _update_ripples(delta: float) -> void:
 				var far: bool = randf() < _RIPPLE_FAR_CHANCE
 				var d: float = randf_range(_RIPPLE_MAX_DIST, _RIPPLE_FAR_DIST) if far \
 					else randf_range(_RIPPLE_MIN_DIST, _RIPPLE_MAX_DIST)
-				_ripples.append({ "dist": d, "lateral": randf_range(-0.8, 0.8) * d, "age": 0.0 })
+				_ripples.append({ "dist": d, "lateral": randf_range(-0.8, 0.8) * d, "age": 0.0,
+					"life": _RIPPLE_LIFE, "radius": _RIPPLE_MAX_R })
 	var i: int = _ripples.size() - 1
 	while i >= 0:
 		_ripples[i]["age"] += delta
-		if _ripples[i]["age"] >= _RIPPLE_LIFE:
+		if _ripples[i]["age"] >= _ripples[i]["life"]:
 			_ripples.remove_at(i)
 		i -= 1
+
+# Picks the screen spot first, then converts it back to a place on the water.
+func _on_foot_landed(is_left: bool) -> void:
+	if not GameManager.is_playing or GameManager.distance >= _STEP_MAX_DIST:
+		return
+	var vp: Vector2 = get_viewport_rect().size
+	var focal: float = WavePhysics.focal_length(vp.y)
+	var d: float = _eye_height() * focal / (vp.y * (_STEP_Y_FRAC - WavePhysics.HORIZON_Y_FRAC))
+	var side: float = -1.0 if is_left else 1.0
+	var lateral: float = GameManager.cam_x + side * vp.x * _STEP_SIDE_FRAC * d / focal
+	_ripples.append({ "dist": d, "lateral": lateral, "age": 0.0,
+		"life": _STEP_LIFE, "radius": vp.x * _STEP_RADIUS_FRAC * d / focal })
 
 func _draw_ripples(vw: float, focal: float, horizon_px: float, eye_y: float) -> void:
 	for r: Dictionary in _ripples:
 		var dist: float     = r["dist"]
-		var age_frac: float = r["age"] / _RIPPLE_LIFE
+		var age_frac: float = r["age"] / r["life"]
 		var sy: float = WavePhysics.project_screen_y(0.0, dist, eye_y, horizon_px, focal)
 		var sx: float = vw * 0.5 + ((r["lateral"] - GameManager.cam_x) / dist) * focal
-		var screen_r: float = (_RIPPLE_MAX_R * age_frac) * focal / dist
+		var screen_r: float = (r["radius"] * age_frac) * focal / dist
 		# Quick fade-in, then out across its life.
 		var alpha: float = (1.0 - age_frac) * clampf(age_frac * 5.0, 0.0, 1.0) * 0.55
 		if screen_r < 0.5 or alpha <= 0.01:
 			continue
-		var width: float = maxf(screen_r * 0.08, 1.0)
+		var width: float = clampf(screen_r * 0.08, 1.0, 14.0)  # cap keeps footstep rings light
 		var squash: float = clampf(eye_y / dist, _RIPPLE_SQUASH_MIN, _RIPPLE_SQUASH_MAX)
 		var col := Color(_RIPPLE_COLOR.r, _RIPPLE_COLOR.g, _RIPPLE_COLOR.b, alpha)
 		draw_set_transform(Vector2(sx, sy), 0.0, Vector2(1.0, squash))

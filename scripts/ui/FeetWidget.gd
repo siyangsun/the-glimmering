@@ -26,6 +26,7 @@ var _region: Rect2 = Rect2()
 var _over: bool = false
 var _mouse_walking: bool = false  # we pressed walk_forward on the mouse's behalf
 var _walk_frames: float = _STRIDE  # gait clock, in frames
+var _landed: Array[int] = [-1, -1]  # gait frame of each foot's last reported landing
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -89,12 +90,22 @@ func _process(delta: float) -> void:
 		# Start mid-gait (left lifting, right landing) so motion begins at once,
 		# not with the left foot sitting planted on foot1.
 		_walk_frames = _STRIDE
+		_landed = [-1, -1]
 		_left.texture = _frames[1]
 		_right.texture = _frames[1]
 		return
 	_left.texture = _cycle_frame(floori(_walk_frames))
 	_right.texture = _cycle_frame(floori(_walk_frames - _STRIDE))
+	_report_landing(0, floori(_walk_frames))
+	_report_landing(1, floori(_walk_frames - _STRIDE))
 	_walk_frames += delta / FRAME_TIME
+
+# Frame 0 of a foot's cycle is the ball touching down. Reported once per step.
+func _report_landing(foot: int, f: int) -> void:
+	if posmod(f, _CYCLE) != 0 or f == _landed[foot] or StaggerSystem.is_knocked_down:
+		return
+	_landed[foot] = f
+	SignalBus.foot_landed.emit(foot == 0)
 
 func _cycle_frame(f: int) -> Texture2D:
 	var i: int = posmod(f, _CYCLE)

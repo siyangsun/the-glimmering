@@ -7,3 +7,4 @@ signal action_held_changed(action: StringName, held: bool)   # mouse held down o
 signal action_hovered(action: StringName, over: bool)        # cursor entered/left a region
 signal game_ended(ending: StringName)
 signal game_reset
+signal foot_landed(is_left: bool)
