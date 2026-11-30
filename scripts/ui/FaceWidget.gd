@@ -26,6 +26,11 @@ const EAR_HOVER_W: float        = 50.0  # screen pixels (outer_reach + inset)
 const EAR_HOVER_H: float        = 50.0  # screen pixels
 const EAR_INSET: float          = 50.0  # overlap into face edge
 
+# Pattable crown of the head, above the eyes (face-texture pixels).
+const PAT_AREA: Rect2     = Rect2(18.0, -6.0, 28.0, 18.0)
+const PAT_MIN_TIME: float = 0.12  # a quick tap still shows the squash
+const WIGGLE_TIME: float  = 0.7
+
 const _FACE_PX: Vector2 = Vector2(64.0, 64.0)
 const _EYE_PX: Vector2  = Vector2(20.0, 12.0)
 const _NOSE_PX: Vector2 = Vector2(28.0, 24.0)
@@ -42,6 +47,10 @@ var _nose_sprite: TextureRect
 
 var _gogglesworn: TextureRect
 var _strangewig: TextureRect
+var _pat_region: Rect2
+var _pat_held: bool = false
+var _pat_time: float = 0.0
+var _wiggle: Tween
 var _eyes_shut: bool = false
 var _eyes_wiping_prev: bool = false
 var _nose_particles: CPUParticles2D
@@ -78,6 +87,10 @@ func _ready() -> void:
 	_gogglesworn = _make_sprite(load("res://assets/sprites/gogglesworn.png"), FACE_SCALE)
 	add_child(_gogglesworn)
 	_strangewig = _make_sprite(load("res://assets/sprites/strangewig.png"), FACE_SCALE)
+	var ripple := ShaderMaterial.new()
+	ripple.shader = preload("res://assets/shaders/wig_ripple.gdshader")
+	ripple.set_shader_parameter(&"strength", 0.0)  # unset reads as null and can't be tweened
+	_strangewig.material = ripple
 	add_child(_strangewig)
 
 	_nose_particles = _make_particles(Vector2(0.0, 1.0), 50.0, 10)
@@ -163,6 +176,7 @@ func _layout() -> void:
 	_nose_sprite.position = origin + NOSE_CENTER * FACE_SCALE - _NOSE_PX * NOSE_SCALE * 0.5
 	_gogglesworn.position = origin + GOGGLES_OFFSET * FACE_SCALE
 	_strangewig.position = origin
+	_pat_region = Rect2(origin + PAT_AREA.position * FACE_SCALE, PAT_AREA.size * FACE_SCALE)
 
 	var l: Rect2 = Rect2(_eye_l.position, _EYE_PX * EYE_SCALE)
 	var r: Rect2 = Rect2(_eye_r.position, _EYE_PX * EYE_SCALE)
@@ -185,12 +199,19 @@ func _layout() -> void:
 func _all_regions() -> Array[FaceRegion]:
 	return [_eyes_reg, _nose_reg, _left_ear_reg, _right_ear_reg]
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var wet: bool = ImpairmentSystem.eyes_value > 0.0
 	_eyewater_l.visible = wet
 	_eyewater_r.visible = wet
 	_gogglesworn.visible = ItemManager.is_enabled(&"goggles")
 	_strangewig.visible = ItemManager.is_enabled(&"strangewig")
+
+	_pat_time -= delta
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
+			or not _pat_region.has_point(get_viewport().get_mouse_position()):
+		_pat_held = false
+	CursorManager.squashed = GameManager.is_playing and _strangewig.visible \
+		and (_pat_held or _pat_time > 0.0)
 
 	_nose_particles.amount = clampi(roundi(DrownMeter.value * 24.0), 4, 24)
 	_nose_particles.emitting = DrownMeter.value > 0.0
@@ -228,6 +249,9 @@ func _input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.button_index != MOUSE_BUTTON_LEFT:
 			return
+		if mb.pressed and GameManager.is_playing and _strangewig.visible \
+				and _pat_region.has_point(mb.position):
+			_pat_head()
 		for reg: FaceRegion in _all_regions():
 			if mb.pressed and reg.over and not reg.anim and GameManager.is_playing:
 				reg.held = true
@@ -235,6 +259,14 @@ func _input(event: InputEvent) -> void:
 			elif not mb.pressed and reg.held and not reg.anim:
 				reg.held = false
 				_release_anim(reg)
+
+func _pat_head() -> void:
+	_pat_held = true
+	_pat_time = PAT_MIN_TIME
+	if _wiggle != null:
+		_wiggle.kill()
+	_wiggle = create_tween()
+	_wiggle.tween_property(_strangewig.material, "shader_parameter/strength", 0.0, WIGGLE_TIME).from(1.0)
 
 func _refresh_region(reg: FaceRegion, mouse_pos: Vector2) -> void:
 	if reg.anim:

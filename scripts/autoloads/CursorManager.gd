@@ -23,6 +23,10 @@ const SHAKE_MAX_PX: float = 8.0
 # Cursor gets tinted blue while goggles are worn, matching the screen filter.
 const GOGGLE_CURSOR_TINT: Color = Color(0.45, 0.74, 0.92)
 
+# Head pat: the hand flattens and sinks.
+const SQUASH_Y: float = 0.9
+const SQUASH_DROP_PX: float = 8.0
+
 # cursor name -> source sprite
 const _SPRITES: Dictionary = {
 	&"hand":        "res://assets/sprites/hand.png",
@@ -65,6 +69,7 @@ var _sprite: Sprite2D
 var _active: StringName = &""
 var _active_flip: bool = false
 var _drowned: bool = false
+var squashed: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -133,6 +138,12 @@ func _place(mouse_pos: Vector2) -> void:
 	if _active_flip and _active in _textures:
 		hotspot.x = (_textures[_active] as Texture2D).get_width() - hotspot.x
 	_sprite.position = mouse_pos - hotspot * CURSOR_SCALE
+	# FaceWidget stops updating `squashed` while paused, so ignore it then.
+	var squash: bool = squashed and not get_tree().paused
+	_sprite.scale.y = CURSOR_SCALE * (SQUASH_Y if squash else 1.0)
+	if squash and _sprite.texture != null:
+		# Keep the bottom edge in place so the top presses down, then sink a bit more.
+		_sprite.position.y += _sprite.texture.get_height() * CURSOR_SCALE * (1.0 - SQUASH_Y) + SQUASH_DROP_PX
 	if GameManager.is_playing and DrownMeter.value > SHAKE_START:
 		var amt: float = (DrownMeter.value - SHAKE_START) / (1.0 - SHAKE_START) * SHAKE_MAX_PX
 		_sprite.position += Vector2(randf_range(-amt, amt), randf_range(-amt, amt))
