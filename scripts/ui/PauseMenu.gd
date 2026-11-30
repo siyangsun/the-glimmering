@@ -6,6 +6,8 @@ extends CanvasLayer
 
 const MenuStyle = preload("res://scripts/ui/MenuStyle.gd")
 
+const SETTINGS_PATH: String = "user://settings.cfg"
+
 signal main_menu_requested
 
 var font: Font = null  # set by Main before this enters the tree
@@ -14,11 +16,17 @@ var _credits: Control
 var _short: Control
 var _full: Control
 var _more_btn: Control
+var _volume: HSlider
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	_build()
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)  # a missing file just leaves the default
+	_volume.value = cfg.get_value("audio", "volume", 1.0)
+	_apply_volume(_volume.value)
+	_volume.value_changed.connect(_on_volume_changed)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
@@ -33,6 +41,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _set_paused(on: bool) -> void:
+	_show_full(false)     # always reopen on the main page, not wherever
+	_show_credits(false)  # the credits were left
 	get_tree().paused = on
 	visible = on
 
@@ -62,12 +72,39 @@ func _build() -> void:
 
 	box.add_child(_button("resume", func() -> void: _set_paused(false)))
 	box.add_child(_button("fullscreen", _toggle_fullscreen))
+	box.add_child(_build_volume())
 	box.add_child(_button("credits", func() -> void: _show_credits(true)))
 	box.add_child(_button("back to main menu", func() -> void:
 		_set_paused(false)
 		main_menu_requested.emit()))
 	if not OS.has_feature("web"):  # quit() just kills the canvas in a browser
 		box.add_child(_button("quit", func() -> void: get_tree().quit()))
+
+func _build_volume() -> Control:
+	var column := VBoxContainer.new()
+	var label := Label.new()
+	label.text = "volume"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_override(&"font", font)
+	label.add_theme_font_size_override(&"font_size", 20)
+	column.add_child(label)
+	_volume = HSlider.new()
+	_volume.max_value = 1.0
+	_volume.step = 0.05
+	_volume.custom_minimum_size = Vector2(240.0, 24.0)
+	_volume.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_volume.focus_mode = Control.FOCUS_NONE
+	column.add_child(_volume)
+	return column
+
+func _apply_volume(v: float) -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001)))  # bus 0 = Master
+
+func _on_volume_changed(v: float) -> void:
+	_apply_volume(v)
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "volume", v)
+	cfg.save(SETTINGS_PATH)
 
 func _toggle_fullscreen() -> void:
 	var full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN

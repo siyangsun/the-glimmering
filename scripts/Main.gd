@@ -265,6 +265,7 @@ func _on_go_to_ocean() -> void:
 		_fade_out(_menu_layer)
 		_menu_layer = null
 	_clear_items()
+	get_tree().call_group(&"waves", &"queue_free")  # leftovers from the last run
 	_generate_spawn_distances()
 	GameManager.reset()  # each system resets itself on SignalBus.game_reset
 
@@ -376,7 +377,13 @@ func _show_lost_and_found() -> void:
 	btn_back.anchor_bottom = 0.82
 	btn_back.offset_top    = -20.0
 	btn_back.offset_bottom =  20.0
-	btn_back.pressed.connect(_fade_out.bind(laf_layer))
+	btn_back.pressed.connect(_fade_out.bind(laf_layer), CONNECT_ONE_SHOT)
+	var esc := Shortcut.new()
+	var esc_key := InputEventKey.new()
+	esc_key.keycode = KEY_ESCAPE
+	esc.events = [esc_key]
+	btn_back.shortcut = esc
+	btn_back.shortcut_in_tooltip = false
 	root.add_child(btn_back)
 	_fade_in(laf_layer)
 
@@ -389,6 +396,7 @@ func _build_laf_entry(id: StringName, font: Font) -> Button:
 	row.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS  # react on press, not release
 	row.focus_mode = Control.FOCUS_NONE
 	row.custom_minimum_size = LAF_ROW_SIZE
+	MenuStyle.add_sounds(row)
 	# state -> background alpha: hover brightens, equipped stays lit.
 	var shades: Dictionary = {&"normal": 0.0, &"hover": 0.09, &"pressed": 0.14, &"hover_pressed": 0.22}
 	for state: StringName in shades:

@@ -56,6 +56,7 @@ var _coffin:    Array[AudioStream]
 var _wetcoffin: Array[AudioStream]
 
 var _ambience_player: AudioStreamPlayer
+var _drip: AudioStreamWAV = _make_drip()
 var _elegy_player: AudioStreamPlayer = null
 var _rub_eyes_player: AudioStreamPlayer = null
 
@@ -257,6 +258,36 @@ func play_ear_smack(is_right_ear: bool, was_wet: bool) -> void:
 	)
 	add_child(player)
 	player.play()
+
+# Menu feedback: a soft water drip, lower and louder on click than on hover.
+# Straight to Master so a clogged ear doesn't muffle the UI; plays while paused.
+func play_menu_drip(clicked: bool) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = _drip
+	p.process_mode = Node.PROCESS_MODE_ALWAYS
+	p.volume_db = -12.0 if clicked else -22.0
+	p.pitch_scale = 0.75 if clicked else randf_range(1.1, 1.3)
+	p.finished.connect(p.queue_free)
+	add_child(p)
+	p.play()
+
+# Synthesised: a short sine that bends upward and dies away.
+func _make_drip() -> AudioStreamWAV:
+	var rate: int = 22050
+	var count: int = int(rate * 0.09)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	var phase: float = 0.0
+	for i: int in count:
+		var t: float = float(i) / float(count)
+		phase += TAU * lerpf(450.0, 1100.0, t * t) / rate
+		var env: float = minf(t / 0.05, 1.0) * pow(1.0 - t, 2.0)
+		data.encode_s16(i * 2, int(sin(phase) * env * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.data = data
+	return wav
 
 func play_impairment_gurgle() -> void:   _play(_GURGLE, gain_impairment + 5.0, true)
 func play_impairment_plunged() -> void:  _play(_pick(_plunged), gain_impairment, true)
