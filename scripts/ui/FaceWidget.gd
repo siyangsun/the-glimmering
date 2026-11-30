@@ -125,6 +125,7 @@ func _ready() -> void:
 	_left_ear_reg = _make_ear_region(&"face_left_ear", &"clear_left_ear", true, _left_ear_particles)
 	_right_ear_reg = _make_ear_region(&"face_right_ear", &"clear_right_ear", false, _right_ear_particles)
 
+	SignalBus.wave_hit.connect(func(_wave: WaveData) -> void: _shake_wig())
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
@@ -263,6 +264,9 @@ func _input(event: InputEvent) -> void:
 func _pat_head() -> void:
 	_pat_held = true
 	_pat_time = PAT_MIN_TIME
+	_shake_wig()
+
+func _shake_wig() -> void:
 	if _wiggle != null:
 		_wiggle.kill()
 	_wiggle = create_tween()
