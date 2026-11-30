@@ -19,6 +19,7 @@ func _update_font_size() -> void:
 func _process(_delta: float) -> void:
 	var d: float = GameManager.distance
 	var dist_rounded: int = int(d) if d < 10.0 else floori(d / 10.0) * 10
-	_label.text = "%d meters from shore" % dist_rounded
+	var fmt: String = "%d meters from shore" if d < 10.0 else "%d or so meters from shore"
+	_label.text = fmt % dist_rounded
 	var goggled: bool = GameManager.is_playing and ItemManager.is_enabled(&"goggles")
 	_label.modulate = GOGGLE_TINT if goggled else Color.WHITE
