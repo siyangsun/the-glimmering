@@ -31,6 +31,13 @@ const PAT_AREA: Rect2     = Rect2(18.0, -6.0, 28.0, 18.0)
 const PAT_MIN_TIME: float = 0.12  # a quick tap still shows the squash
 const WIGGLE_TIME: float  = 0.7
 
+# Nose-blow shake (screen pixels): side-to-side wobble, pause, bigger up-down one, pause.
+const BLOW_WOBBLE: float  = 0.2  # seconds per wobble
+const BLOW_PAUSE: float   = 0.2  # rest after each wobble
+const BLOW_CYCLE: float   = (BLOW_WOBBLE + BLOW_PAUSE) * 2.0
+const BLOW_SHAKE_X: float = 2.0
+const BLOW_SHAKE_Y: float = 6.0
+
 const _FACE_PX: Vector2 = Vector2(64.0, 64.0)
 const _EYE_PX: Vector2  = Vector2(20.0, 12.0)
 const _NOSE_PX: Vector2 = Vector2(28.0, 24.0)
@@ -52,6 +59,7 @@ var _pat_held: bool = false
 var _pat_time: float = 0.0
 var _wiggle: Tween
 var _eyes_shut: bool = false
+var _blow_time: float = 0.0  # position within the shake cycle; 0 = at rest
 var _eyes_wiping_prev: bool = false
 var _nose_particles: CPUParticles2D
 var _left_ear_particles: CPUParticles2D
@@ -207,6 +215,8 @@ func _process(delta: float) -> void:
 	_gogglesworn.visible = ItemManager.is_enabled(&"goggles")
 	_strangewig.visible = ItemManager.is_enabled(&"strangewig")
 
+	_shake_head(delta)
+
 	_pat_time -= delta
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
 			or not _pat_region.has_point(get_viewport().get_mouse_position()):
@@ -240,6 +250,15 @@ func _process(delta: float) -> void:
 	var tex: Texture2D = _tex_eye_shut if shut else _tex_eye_open
 	_eye_l.texture = tex
 	_eye_r.texture = tex
+
+# Moves the whole widget, so every face part and accessory stays together. Hit
+# regions don't move. Releasing the nose snaps back and restarts the sequence.
+func _shake_head(delta: float) -> void:
+	_blow_time = fmod(_blow_time + delta, BLOW_CYCLE) if _nose_reg.held else 0.0
+	var second: bool = _blow_time >= BLOW_CYCLE * 0.5
+	var t: float = fmod(_blow_time, BLOW_CYCLE * 0.5)
+	var wave: float = sin(t / BLOW_WOBBLE * TAU) if t < BLOW_WOBBLE else 0.0
+	position = Vector2(0.0, wave * BLOW_SHAKE_Y) if second else Vector2(wave * BLOW_SHAKE_X, 0.0)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
