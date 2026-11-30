@@ -62,9 +62,9 @@ const _RIPPLE_FAR_CHANCE: float   = 0.75   # share of spawns landing beyond MAX_
 # ripples read as thin flat ellipses and near ones are rounder.
 const _RIPPLE_SQUASH_MIN: float   = 0.06   # farthest / flattest
 const _RIPPLE_SQUASH_MAX: float   = 0.5    # nearest / roundest
-const _RIPPLE_MAX_COUNT: int      = 30
-const _RIPPLE_INTERVAL_MIN: float = 0.03
-const _RIPPLE_INTERVAL_MAX: float = 0.10
+const _RIPPLE_MAX_COUNT: int      = 50
+const _RIPPLE_INTERVAL_MIN: float = 0.015
+const _RIPPLE_INTERVAL_MAX: float = 0.05
 const _RIPPLE_COLOR: Color        = Color(0.85, 0.92, 1.0)
 
 var _ripples: Array = []
