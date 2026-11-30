@@ -26,7 +26,7 @@ script = ExtResource("2_plyr0")
 script = ExtResource("3_wavs0")
 
 [node name="RenderLayer" type="CanvasLayer" parent="."]
-layer = 5
+layer = 4
 
 [node name="WaveRenderer2D" type="Node2D" parent="RenderLayer"]
 script = ExtResource("5_rendr0")

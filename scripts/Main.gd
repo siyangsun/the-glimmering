@@ -6,8 +6,9 @@ extends Node
 # look; anything above 8 is drawn crisp on top. Layers marked (tscn) live in
 # Main.tscn and are repeated here for reference only — keep the two in sync.
 #
-#   5   render        ocean, waves, floating items, paper boat   (tscn)
-#   6   rain          rainstick streaks
+#   4   render        ocean, waves, floating items, paper boat   (tscn)
+#   5   rain          rainstick streaks
+#   6   goggle-lens   goggle edge warp; below dev-text so the text stays straight
 #   7   dev-text      "meters from shore" overlay, posterized into the world
 #   8   post-process  posterize + dither; reads everything below (tscn)
 #   9   blind         blindness darkening
@@ -22,7 +23,8 @@ extends Node
 #   61  lost-and-found lost-and-found screen, over the menu
 #   62  pause         Esc / P pause menu                         (PauseMenu)
 #   128 cursor        software cursor                            (CursorManager)
-const LAYER_RAIN: int            = 6
+const LAYER_RAIN: int            = 5
+const LAYER_GOGGLE_LENS: int     = 6
 const LAYER_BLIND: int           = 9
 const LAYER_EYE: int             = 10
 const LAYER_GOGGLE: int          = 11
@@ -47,6 +49,7 @@ var _paper_boat: Node2D = null
 # ── Persistent UI ─────────────────────────────────────────────────────────────
 var _flash_rect: ColorRect = null
 var _goggle_tint: ColorRect = null
+var _goggle_lens: ColorRect = null
 var _menu_layer: CanvasLayer = null
 
 func _ready() -> void:
@@ -73,6 +76,7 @@ func _process(_delta: float) -> void:
 func _update_goggle_tint() -> void:
 	if _goggle_tint:
 		_goggle_tint.visible = ItemManager.is_enabled(&"goggles")
+		_goggle_lens.visible = _goggle_tint.visible
 
 # ── Paper boat companion ───────────────────────────────────────────────────────
 
@@ -510,6 +514,17 @@ func _build_vfx() -> void:
 	_goggle_tint.mouse_filter  = Control.MOUSE_FILTER_IGNORE
 	_goggle_tint.visible = false
 	goggle_layer.add_child(_goggle_tint)
+
+	var lens_layer := CanvasLayer.new()
+	lens_layer.layer = LAYER_GOGGLE_LENS
+	add_child(lens_layer)
+	_goggle_lens = ColorRect.new()
+	_goggle_lens.set_script(preload("res://scripts/rendering/PostProcess.gd"))  # full-rect, ignores mouse
+	var lens_mat := ShaderMaterial.new()
+	lens_mat.shader = preload("res://assets/shaders/goggle_lens.gdshader")
+	_goggle_lens.material = lens_mat
+	_goggle_lens.visible = false
+	lens_layer.add_child(_goggle_lens)
 
 func _apply_font() -> void:
 	var font := _palatino()
