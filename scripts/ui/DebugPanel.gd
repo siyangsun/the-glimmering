@@ -9,6 +9,9 @@ var _expanded: bool = false
 var _toggle_btn: Button
 var _wave_btns: Array[Button] = []
 var _item_panel: Control = null
+var _speed_btn: Button
+var _timer_label: Label
+const SPEEDS: Array[float] = [1.0, 2.0, 4.0, 8.0]
 
 func _ready() -> void:
 	if not OS.is_debug_build():
@@ -20,6 +23,7 @@ func _ready() -> void:
 	_add_toggle_button()
 	_add_wave_buttons()
 	_add_item_section()
+	_add_speed_button()
 
 func _add_toggle_button() -> void:
 	_toggle_btn = Button.new()
@@ -43,6 +47,8 @@ func _on_toggle() -> void:
 		btn.visible = _expanded
 	if _item_panel:
 		_item_panel.visible = _expanded
+	_speed_btn.visible = _expanded
+	_timer_label.visible = _expanded
 	queue_redraw()
 
 func _on_wave_hit(data: WaveData) -> void:
@@ -52,6 +58,7 @@ func _process(_delta: float) -> void:
 	if not _expanded:
 		return
 	queue_redraw()
+	_timer_label.text = "run: %.0fs   still: %.0fs   sun: %s" % [GameManager.run_time, GameManager._still_time, "on" if GameManager.sunbeam_active else "off"]
 	var eyes: String    = "%.0f" % ImpairmentSystem.eyes_value
 	var ears: String    = "[X]" if ImpairmentSystem.ears_impaired else " ok"
 	var nose: String    = "[X]" if ImpairmentSystem.nose_impaired else " ok"
@@ -190,3 +197,32 @@ func _spawn_item_debug(id: StringName) -> void:
 	item.distance_from_shore = dist
 	item.lateral = randf_range(-1.5, 1.5)
 	render_layer.add_child(item)
+
+# ── Fast forward ──────────────────────────────────────────────────────────────
+
+func _add_speed_button() -> void:
+	_speed_btn = Button.new()
+	_speed_btn.text = "speed: 1x"
+	_speed_btn.visible = false
+	_speed_btn.anchor_left  = 1.0
+	_speed_btn.anchor_right = 1.0
+	_speed_btn.offset_left   = -200.0
+	_speed_btn.offset_right  = -12.0
+	_speed_btn.offset_top    = 456.0
+	_speed_btn.offset_bottom = 486.0
+	_speed_btn.pressed.connect(_cycle_speed)
+	add_child(_speed_btn)
+	_timer_label = Label.new()
+	_timer_label.visible = false
+	_timer_label.anchor_left  = 1.0
+	_timer_label.anchor_right = 1.0
+	_timer_label.offset_left  = -200.0
+	_timer_label.offset_right = -12.0
+	_timer_label.offset_top   = 492.0
+	_timer_label.add_theme_font_size_override(&"font_size", 14)
+	add_child(_timer_label)
+
+func _cycle_speed() -> void:
+	var i: int = SPEEDS.find(Engine.time_scale)
+	Engine.time_scale = SPEEDS[(i + 1) % SPEEDS.size()]
+	_speed_btn.text = "speed: %dx" % int(Engine.time_scale)

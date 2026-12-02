@@ -8,6 +8,9 @@ const STILL_DELAY: float = 60.0     # seconds without walking before the "still"
 # Pocket stones drag you down: full depth is reached this near shore, then holds.
 const STONES_DEPTH_DISTANCE: float = 50.0
 const LIGHTHOUSE_DIST: float = 60.0  # reaching this once lights the lighthouse for good
+const SUNBEAM_TIME: float = 45.0     # still in the shallows at this point in the run: a sunbeam comes out
+const SUNBEAM_SHORE_DIST: float = 10.0
+const SUNBEAM_FADE_DIST: float = 50.0  # the sunbeam fades out completely by here
 const LATE_SECONDS: float = 240.0    # stopped watch: arriving after this is its own ending
 const SAVE_PATH: String = "user://progress.cfg"
 
@@ -29,6 +32,7 @@ var ending_counts: Dictionary = {}   # StringName ending -> times reached (persi
 var ending_streak: int = 0           # consecutive runs ending the same way as the last one
 var last_ending: StringName = &""
 var lighthouse_lit: bool = false     # meta unlock (persisted)
+var sunbeam_active: bool = false     # this run only: easter egg for standing still at the shore
 var run_time: float = 0.0            # seconds of play in this run
 var _arrival_stinger_played: bool = false
 var _arrival_timer: float = -1.0
@@ -47,6 +51,8 @@ func _process(delta: float) -> void:
 		lighthouse_lit = true
 		_save()
 	_still_time = 0.0 if Input.is_action_pressed(&"walk_forward") else _still_time + delta
+	if not sunbeam_active and distance < SUNBEAM_SHORE_DIST and run_time >= SUNBEAM_TIME:
+		sunbeam_active = true
 	if _still_time >= STILL_DELAY:
 		_still_time = 0.0
 		SignalBus.game_ended.emit(&"still")
@@ -102,6 +108,7 @@ func reset() -> void:
 	_arrival_timer = -1.0
 	_still_time = 0.0
 	run_time = 0.0
+	sunbeam_active = false
 	SignalBus.game_reset.emit()
 
 # Drop the current run: every system resets, nothing is saved.

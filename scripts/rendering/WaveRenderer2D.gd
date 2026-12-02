@@ -91,13 +91,20 @@ const _WATCH_DARK_MAX: float  = 0.55
 # crests of distant waves.
 const _BEAM_PERIOD: float      = 9.0   # seconds between sweeps
 const _BEAM_SWEEP: float       = 4.0   # seconds a sweep takes to cross
-const _BEAM_COLOR: Color       = Color(1.0, 0.95, 0.78)
+const _LIGHTHOUSE_COLOR: Color = Color(0.72, 0.85, 1.0)  # cold
+const _SUN_X: float            = 0.65  # sunbeam's fixed spot, fraction of screen width
+const _SUN_BOOST: float        = 2.5   # static beam needs more punch than a passing sweep
+const _SUN_RADIUS: float       = 46.0  # px, outer edge of the blur
+const _SUN_RISE: float         = 0.33  # start height above the horizon, fraction of sky height
+const _SUN_LOG_K: float        = 9.0   # higher = holds brightness longer, then falls harder
+const _SUN_COLOR: Color        = Color(1.0, 0.9, 0.6)    # warm
 const _BEAM_ALPHA: float       = 0.16  # on the water
 const _BEAM_CREST_ALPHA: float = 0.75  # on wave crests
 const _BEAM_MIN_DIST: float    = 6.0   # metres; nearer waves need no help
 const _BEAM_FADE_IN: float     = 0.25  # per second, when first unlocked
 
 var _beam_strength: float = 0.0
+var _beam_color: Color = _LIGHTHOUSE_COLOR
 
 var _ripples: Array = []
 var _ripple_timer: float = 0.0
@@ -144,8 +151,14 @@ func _process(delta: float) -> void:
 			_splash_blobs.remove_at(i)
 		i -= 1
 	_update_ripples(delta)
-	_beam_strength = move_toward(_beam_strength, 1.0 if GameManager.lighthouse_lit else 0.0,
-		_BEAM_FADE_IN * delta)
+	var beam_target: float = 0.0
+	if GameManager.sunbeam_active and GameManager.distance < GameManager.SUNBEAM_FADE_DIST:
+		beam_target = 1.0 - GameManager.distance / GameManager.SUNBEAM_FADE_DIST
+		_beam_color = _SUN_COLOR
+	elif GameManager.lighthouse_lit and GameManager.distance >= GameManager.LIGHTHOUSE_DIST:
+		beam_target = 1.0
+		_beam_color = _LIGHTHOUSE_COLOR
+	_beam_strength = move_toward(_beam_strength, beam_target, _BEAM_FADE_IN * delta)
 	var dim: float = 0.0
 	if ItemManager.is_enabled(&"stoppedwatch"):
 		dim = clampf(GameManager.run_time / _WATCH_DARK_TIME, 0.0, 1.0) * _WATCH_DARK_MAX
@@ -186,6 +199,7 @@ func _draw() -> void:
 	_horizon_col = SKY_HORIZON.darkened(sky_dark)
 	var sky_cols := PackedColorArray([sky_top, sky_top, _horizon_col, _horizon_col])
 	draw_polygon(sky_pts, sky_cols)
+	_draw_sun(vw, horizon_px)
 	_draw_water_surface(vw, vh, horizon_px, eye_y)
 	_draw_sand(vw, vh)
 	_draw_ripples(vw, focal, horizon_px, eye_y)
@@ -283,8 +297,24 @@ func _draw_sand(vw: float, vh: float) -> void:
 
 # ── Lighthouse ───────────────────────────────────────────────────────────────
 
+# Log-shaped fade: holds its glow through the shallows, then drops away toward 50m.
+func _sun_brightness() -> float:
+	return log(1.0 + _SUN_LOG_K * _beam_strength) / log(1.0 + _SUN_LOG_K)
+
+# Faint blurry ball over the sunbeam's spot. It sinks toward the horizon and fades
+# with the beam (both follow _beam_strength), so it sets as you wade out.
+func _draw_sun(vw: float, horizon_px: float) -> void:
+	if _beam_color != _SUN_COLOR or _beam_strength <= 0.0:
+		return
+	var c := Vector2(vw * _SUN_X, horizon_px - _beam_strength * horizon_px * _SUN_RISE)
+	for i: int in 14:  # stacked translucent discs, big and faint to small and denser
+		var f: float = float(i) / 13.0
+		draw_circle(c, _SUN_RADIUS * (1.0 - f * 0.85), Color(_SUN_COLOR, 0.035 * _sun_brightness()))
+
 # Vector2(beam centre in px, strength 0..1). Strength is 0 between sweeps.
 func _beam_state(vw: float) -> Vector2:
+	if _beam_color == _SUN_COLOR:  # sunbeam: steady, no sweep
+		return Vector2(vw * _SUN_X, _sun_brightness())
 	var t: float = fmod(Time.get_ticks_msec() * 0.001, _BEAM_PERIOD) / _BEAM_SWEEP
 	if t >= 1.0 or _beam_strength <= 0.0:
 		return Vector2.ZERO
@@ -296,8 +326,8 @@ func _draw_beam(beam: Vector2, vh: float, horizon_px: float) -> void:
 		return
 	var far_y: float = horizon_px
 	var near_y: float = horizon_px + (vh - horizon_px) * 0.55
-	var lit := Color(_BEAM_COLOR, _BEAM_ALPHA * beam.y)
-	var off := Color(_BEAM_COLOR, 0.0)
+	var lit := Color(_beam_color, _BEAM_ALPHA * beam.y * (_SUN_BOOST if _beam_color == _SUN_COLOR else 1.0))
+	var off := Color(_beam_color, 0.0)
 	for side: float in [-1.0, 1.0]:
 		draw_polygon(
 			PackedVector2Array([Vector2(beam.x, far_y), Vector2(beam.x + side * 90.0, far_y),
@@ -311,8 +341,8 @@ func _draw_lit_crest(wave: Wave, beam: Vector2, vw: float, vh: float, focal: flo
 		return
 	var y: float = WavePhysics.wave_screen_span(
 		wave.eff_height() - GameManager.water_level(), dist, eye_y, horizon_px, focal, vh).x
-	var lit := Color(_BEAM_COLOR, _BEAM_CREST_ALPHA * beam.y)
-	var off := Color(_BEAM_COLOR, 0.0)
+	var lit := Color(_beam_color, _BEAM_CREST_ALPHA * beam.y)
+	var off := Color(_beam_color, 0.0)
 	draw_polyline_colors(
 		PackedVector2Array([Vector2(beam.x - 220.0, y), Vector2(beam.x, y), Vector2(beam.x + 220.0, y)]),
 		PackedColorArray([off, lit, off]), 4.0)
