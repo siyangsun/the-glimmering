@@ -83,6 +83,22 @@ const _STEP_RADIUS_FRAC: float = 0.20  # of viewport width, fully expanded
 const _STEP_SIDE_FRAC: float  = 0.17  # left/right of centre, of viewport width
 const _STEP_Y_FRAC: float     = 1.05  # centre, of viewport height; > 1 is off screen
 
+# Stopped watch: the world dims as the run goes on.
+const _WATCH_DARK_TIME: float = 150.0  # seconds to reach full dimming
+const _WATCH_DARK_MAX: float  = 0.55
+
+# Lighthouse: once unlocked, a faint beam crosses the far water and picks out the
+# crests of distant waves.
+const _BEAM_PERIOD: float      = 9.0   # seconds between sweeps
+const _BEAM_SWEEP: float       = 4.0   # seconds a sweep takes to cross
+const _BEAM_COLOR: Color       = Color(1.0, 0.95, 0.78)
+const _BEAM_ALPHA: float       = 0.16  # on the water
+const _BEAM_CREST_ALPHA: float = 0.75  # on wave crests
+const _BEAM_MIN_DIST: float    = 6.0   # metres; nearer waves need no help
+const _BEAM_FADE_IN: float     = 0.25  # per second, when first unlocked
+
+var _beam_strength: float = 0.0
+
 var _ripples: Array = []
 var _ripple_timer: float = 0.0
 
@@ -128,6 +144,12 @@ func _process(delta: float) -> void:
 			_splash_blobs.remove_at(i)
 		i -= 1
 	_update_ripples(delta)
+	_beam_strength = move_toward(_beam_strength, 1.0 if GameManager.lighthouse_lit else 0.0,
+		_BEAM_FADE_IN * delta)
+	var dim: float = 0.0
+	if ItemManager.is_enabled(&"stoppedwatch"):
+		dim = clampf(GameManager.run_time / _WATCH_DARK_TIME, 0.0, 1.0) * _WATCH_DARK_MAX
+	modulate = Color(1.0 - dim, 1.0 - dim, 1.0 - dim)
 	_apply_view_roll()
 	queue_redraw()
 
@@ -167,6 +189,8 @@ func _draw() -> void:
 	_draw_water_surface(vw, vh, horizon_px, eye_y)
 	_draw_sand(vw, vh)
 	_draw_ripples(vw, focal, horizon_px, eye_y)
+	var beam: Vector2 = _beam_state(vw)  # x position, strength
+	_draw_beam(beam, vh, horizon_px)
 
 	var waves: Array = get_tree().get_nodes_in_group(&"waves")
 	waves.sort_custom(func(a: Node, b: Node) -> bool:
@@ -174,6 +198,8 @@ func _draw() -> void:
 	)
 	for w: Node in waves:
 		_draw_wave(w as Wave, vw, vh, focal, horizon_px, eye_y)
+		# Inside the loop so nearer waves still cover the lit crests behind them.
+		_draw_lit_crest(w as Wave, beam, vw, vh, focal, horizon_px, eye_y)
 
 	for b in _splash_blobs:
 		draw_circle(Vector2(b["px"], b["py"]), b["r"],
@@ -254,6 +280,42 @@ func _draw_sand(vw: float, vh: float) -> void:
 		PackedVector2Array([Vector2(0.0, mid), Vector2(vw, mid),
 							Vector2(vw, top + height), Vector2(0.0, top + height)]),
 		PackedColorArray([faint, faint, solid, solid]))
+
+# ── Lighthouse ───────────────────────────────────────────────────────────────
+
+# Vector2(beam centre in px, strength 0..1). Strength is 0 between sweeps.
+func _beam_state(vw: float) -> Vector2:
+	var t: float = fmod(Time.get_ticks_msec() * 0.001, _BEAM_PERIOD) / _BEAM_SWEEP
+	if t >= 1.0 or _beam_strength <= 0.0:
+		return Vector2.ZERO
+	return Vector2(lerpf(-0.2, 1.2, t) * vw, sin(t * PI) * _beam_strength)
+
+# Narrow at the horizon, wider and fading to nothing toward the player.
+func _draw_beam(beam: Vector2, vh: float, horizon_px: float) -> void:
+	if beam.y <= 0.0:
+		return
+	var far_y: float = horizon_px
+	var near_y: float = horizon_px + (vh - horizon_px) * 0.55
+	var lit := Color(_BEAM_COLOR, _BEAM_ALPHA * beam.y)
+	var off := Color(_BEAM_COLOR, 0.0)
+	for side: float in [-1.0, 1.0]:
+		draw_polygon(
+			PackedVector2Array([Vector2(beam.x, far_y), Vector2(beam.x + side * 90.0, far_y),
+				Vector2(beam.x + side * 300.0, near_y), Vector2(beam.x, near_y)]),
+			PackedColorArray([lit, off, off, off]))
+
+func _draw_lit_crest(wave: Wave, beam: Vector2, vw: float, vh: float, focal: float,
+		horizon_px: float, eye_y: float) -> void:
+	var dist: float = wave.dist_to_player()
+	if beam.y <= 0.0 or dist < _BEAM_MIN_DIST or beam.x < -220.0 or beam.x > vw + 220.0:
+		return
+	var y: float = WavePhysics.wave_screen_span(
+		wave.eff_height() - GameManager.water_level(), dist, eye_y, horizon_px, focal, vh).x
+	var lit := Color(_BEAM_COLOR, _BEAM_CREST_ALPHA * beam.y)
+	var off := Color(_BEAM_COLOR, 0.0)
+	draw_polyline_colors(
+		PackedVector2Array([Vector2(beam.x - 220.0, y), Vector2(beam.x, y), Vector2(beam.x + 220.0, y)]),
+		PackedColorArray([off, lit, off]), 4.0)
 
 # ── Waves ────────────────────────────────────────────────────────────────────
 

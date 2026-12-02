@@ -45,6 +45,8 @@ const _STRANGE_RINGING:    AudioStream = preload("res://assets/audio/strange rin
 const _STRANGE_MURMURING:  AudioStream = preload("res://assets/audio/strange murmuring.mp3")
 const _STRANGE_CHANTING:   AudioStream = preload("res://assets/audio/strange chanting.mp3")
 
+const _HELLO:           AudioStream = preload("res://assets/audio/hello are you there.mp3")
+
 const _SOMETHING_GOOD:    AudioStream = preload("res://assets/audio/something good.mp3")
 const _THINGS_ARENT_GOOD: AudioStream = preload("res://assets/audio/things arent good.mp3")
 const _YOU_DARE_RETURN:   AudioStream = preload("res://assets/audio/you dare return.mp3")
@@ -57,6 +59,7 @@ var _wetcoffin: Array[AudioStream]
 
 var _ambience_player: AudioStreamPlayer
 var _drip: AudioStreamWAV = _make_drip()
+var _conch_player: AudioStreamPlayer
 var _elegy_player: AudioStreamPlayer = null
 var _rub_eyes_player: AudioStreamPlayer = null
 
@@ -124,10 +127,16 @@ func _ready() -> void:
 	SignalBus.wave_hit.connect(_on_wave_hit)
 	SignalBus.impairment_changed.connect(_on_impairment_changed)
 	SignalBus.game_reset.connect(reset)
+	SignalBus.action_performed.connect(_on_action_performed)
 	_setup_ear_filter()
 	_start_waves_ambience()
 	_start_wetwalking()
 	_start_gurgling()
+	_conch_player = AudioStreamPlayer.new()
+	_conch_player.stream = _HELLO
+	_conch_player.volume_db = gain_surreal
+	_conch_player.bus = _WORLD_BUS
+	add_child(_conch_player)
 
 func _start_gurgling() -> void:
 	(_GURGLING as AudioStreamMP3).loop = true
@@ -323,6 +332,7 @@ func fade_out_elegy(duration: float) -> void:
 	tween.tween_callback(p.queue_free)
 
 func reset() -> void:
+	_conch_player.stop()
 	fade_out_elegy(0.5)
 	_prev_drown       = 0.0
 	_was_high_drown   = false
@@ -470,6 +480,13 @@ func _setup_ear_filter() -> void:
 	ppan.pan = 0.0
 	AudioServer.add_bus_effect(plunge, ppan)
 	_plunge_pan_idx = AudioServer.get_bus_effect_count(plunge) - 1
+
+# Conch shell: putting a hand to either ear brings up the voice, one at a time.
+func _on_action_performed(action: StringName) -> void:
+	if action != &"clear_left_ear" and action != &"clear_right_ear":
+		return
+	if ItemManager.is_enabled(&"conch") and not _conch_player.playing:
+		_conch_player.play()
 
 func _on_impairment_changed(type: StringName, _state: bool) -> void:
 	if type == &"left_ear" or type == &"right_ear":

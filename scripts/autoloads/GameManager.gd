@@ -7,6 +7,8 @@ const ARRIVAL_DELAY: float = 11.0   # seconds after crossing 100m before ending
 const STILL_DELAY: float = 60.0     # seconds without walking before the "still" ending
 # Pocket stones drag you down: full depth is reached this near shore, then holds.
 const STONES_DEPTH_DISTANCE: float = 50.0
+const LIGHTHOUSE_DIST: float = 60.0  # reaching this once lights the lighthouse for good
+const LATE_SECONDS: float = 240.0    # stopped watch: arriving after this is its own ending
 const SAVE_PATH: String = "user://progress.cfg"
 
 # Player/camera heights (metres) — single source of truth for everything that cares.
@@ -26,6 +28,8 @@ var is_playing: bool = false
 var ending_counts: Dictionary = {}   # StringName ending -> times reached (persisted)
 var ending_streak: int = 0           # consecutive runs ending the same way as the last one
 var last_ending: StringName = &""
+var lighthouse_lit: bool = false     # meta unlock (persisted)
+var run_time: float = 0.0            # seconds of play in this run
 var _arrival_stinger_played: bool = false
 var _arrival_timer: float = -1.0
 var _still_time: float = 0.0
@@ -38,6 +42,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not is_playing:
 		return
+	run_time += delta
+	if not lighthouse_lit and distance >= LIGHTHOUSE_DIST:
+		lighthouse_lit = true
+		_save()
 	_still_time = 0.0 if Input.is_action_pressed(&"walk_forward") else _still_time + delta
 	if _still_time >= STILL_DELAY:
 		_still_time = 0.0
@@ -49,7 +57,8 @@ func _process(delta: float) -> void:
 	if _arrival_timer > 0.0:
 		_arrival_timer -= delta
 		if _arrival_timer <= 0.0:
-			SignalBus.game_ended.emit(&"arrival")
+			var late: bool = ItemManager.is_enabled(&"stoppedwatch") and run_time >= LATE_SECONDS
+			SignalBus.game_ended.emit(&"late" if late else &"arrival")
 
 func water_level() -> float:
 	return water_level_at(distance)
@@ -92,6 +101,7 @@ func reset() -> void:
 	_arrival_stinger_played = false
 	_arrival_timer = -1.0
 	_still_time = 0.0
+	run_time = 0.0
 	SignalBus.game_reset.emit()
 
 # Drop the current run: every system resets, nothing is saved.
@@ -105,13 +115,17 @@ func _load() -> void:
 		return
 	last_ending = StringName(cfg.get_value("progress", "last_ending", ""))
 	ending_streak = cfg.get_value("progress", "streak", 0)
-	for k: String in cfg.get_section_keys("endings"):
-		ending_counts[StringName(k)] = cfg.get_value("endings", k, 0)
+	if cfg.has_section("endings"):
+		for k: String in cfg.get_section_keys("endings"):
+			ending_counts[StringName(k)] = cfg.get_value("endings", k, 0)
+	# Anyone who has already arrived has been past the lighthouse distance.
+	lighthouse_lit = cfg.get_value("progress", "lighthouse", ending_counts.has(&"arrival"))
 
 func _save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "last_ending", String(last_ending))
 	cfg.set_value("progress", "streak", ending_streak)
+	cfg.set_value("progress", "lighthouse", lighthouse_lit)
 	for k: StringName in ending_counts:
 		cfg.set_value("endings", String(k), ending_counts[k])
 	cfg.save(SAVE_PATH)

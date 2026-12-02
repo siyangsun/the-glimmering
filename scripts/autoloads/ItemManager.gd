@@ -27,6 +27,18 @@ const CATALOG: Dictionary = {
 		"description": "seems like a native american artifact",
 		"sprite": "res://assets/sprites/rainstick.png",
 	},
+	&"stoppedwatch": {
+		"name": "stopped watch",
+		"description": "the hands haven't moved in a while",
+		"sprite": "res://assets/sprites/stoppedwatch.png",
+		"requires": {&"arrival": 1},  # endings reached before it can wash ashore
+	},
+	&"conch": {
+		"name": "conch shell",
+		"description": "sounds like somebody's in there",
+		"sprite": "res://assets/sprites/conch.png",
+		"requires": {&"drown": 2},
+	},
 }
 
 const SAVE_PATH: String = "user://lost_and_found.json"
@@ -61,11 +73,18 @@ func pick_for_spawn() -> StringName:
 	# "repeatable" in the catalog can still wash ashore after being collected.
 	var pool: Array[StringName] = []
 	for id: StringName in CATALOG:
-		if not is_collected(id) or CATALOG[id].get("repeatable", false):
+		if (not is_collected(id) or CATALOG[id].get("repeatable", false)) and _is_unlocked(id):
 			pool.append(id)
 	if pool.is_empty():
 		return &""
 	return pool[randi() % pool.size()]
+
+func _is_unlocked(id: StringName) -> bool:
+	var needs: Dictionary = CATALOG[id].get("requires", {})
+	for ending: StringName in needs:
+		if int(GameManager.ending_counts.get(ending, 0)) < needs[ending]:
+			return false
+	return true
 
 func _save() -> void:
 	var data: Dictionary = {

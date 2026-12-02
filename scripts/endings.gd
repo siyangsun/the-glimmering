@@ -21,6 +21,8 @@ static func message_for(ending: StringName) -> String:
 	match ending:
 		&"drown":
 			return "you drowned..." if GameManager.ending_streak >= 2 else "you drowned."
+		&"late":
+			return "it is later than you think."
 		&"still":
 			return "the sea did not mind." if n < 2 else "the sea still does not mind."
 		_:
