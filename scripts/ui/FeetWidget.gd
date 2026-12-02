@@ -17,12 +17,22 @@ const _CYCLE: int = _STEP + EMPTY_FRAMES
 const _STRIDE: float = _CYCLE / 2.0    # other foot is half a cycle behind (may land mid-frame)
 const HOVER_TINT: Color = Color(1.3, 1.3, 1.3)
 
+# Stagger jiggle: like the drowning hand, at half strength (4px vs 8px at full stagger).
+const JIGGLE_START: float = 0.25
+const JIGGLE_MAX_PX: float = 4.0
+# Knocked down: both feet on foot5, kicking up and down in alternation.
+const FLAIL_HZ: float = 7.0
+const FLAIL_PX: float = 34.0
+
 const _FOOT_PX: Vector2 = Vector2(64.0, 68.0)
 
 var _frames: Array[Texture2D] = []
 var _left: TextureRect
 var _right: TextureRect
 var _region: Rect2 = Rect2()
+var _left_base: Vector2 = Vector2.ZERO
+var _right_base: Vector2 = Vector2.ZERO
+var _flail: float = 0.0
 var _over: bool = false
 var _mouse_walking: bool = false  # we pressed walk_forward on the mouse's behalf
 var _walk_frames: float = _STRIDE  # gait clock, in frames
@@ -51,9 +61,11 @@ func _make_foot(flip: bool) -> TextureRect:
 func _layout() -> void:
 	var size_px: Vector2 = _FOOT_PX * FOOT_SCALE
 	var y: float = get_viewport_rect().size.y - size_px.y - CORNER_MARGIN.y
-	_left.position = Vector2(CORNER_MARGIN.x, y)
-	_right.position = Vector2(CORNER_MARGIN.x + size_px.x + FOOT_GAP, y)
-	_region = Rect2(_left.position, Vector2(size_px.x * 2.0 + FOOT_GAP, size_px.y))
+	_left_base = Vector2(CORNER_MARGIN.x, y)
+	_right_base = Vector2(CORNER_MARGIN.x + size_px.x + FOOT_GAP, y)
+	_left.position = _left_base
+	_right.position = _right_base
+	_region = Rect2(_left_base, Vector2(size_px.x * 2.0 + FOOT_GAP, size_px.y))
 	_set_over(_region.has_point(get_viewport().get_mouse_position()))
 
 func _set_over(over: bool) -> void:
@@ -81,12 +93,31 @@ func _set_mouse_walking(on: bool) -> void:
 	else:
 		Input.action_release(&"walk_forward")
 
-# Feet vanish while knocked down; the area stays clickable to stand back up.
 func _process(delta: float) -> void:
-	visible = not StaggerSystem.is_knocked_down
 	if _mouse_walking and (not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or not GameManager.is_playing):
 		_set_mouse_walking(false)  # release we never saw (outside window, paused)
-	if not GameManager.is_playing or not Input.is_action_pressed(&"walk_forward"):
+	var off_l: Vector2 = Vector2.ZERO
+	var off_r: Vector2 = Vector2.ZERO
+	if GameManager.is_playing and StaggerSystem.value > JIGGLE_START:
+		var amt: float = (StaggerSystem.value - JIGGLE_START) / (1.0 - JIGGLE_START) * JIGGLE_MAX_PX
+		off_l = Vector2(randf_range(-amt, amt), randf_range(-amt, amt))
+		off_r = Vector2(randf_range(-amt, amt), randf_range(-amt, amt))
+	var down: bool = GameManager.is_playing and StaggerSystem.is_knocked_down
+	if down:  # flail: alternate feet swing up and down until we stand
+		_flail += delta * FLAIL_HZ * TAU
+		off_l.y = sin(_flail) * FLAIL_PX
+		off_r.y = -off_l.y
+	_left.position = _left_base + off_l
+	_right.position = _right_base + off_r
+	if down:
+		_walk_frames = _STRIDE
+		_landed = [-1, -1]
+		_left.texture = _frames[5]
+		_right.texture = _frames[5]
+		return
+	_flail = 0.0
+	if not GameManager.is_playing or not Input.is_action_pressed(&"walk_forward") \
+			or StaggerSystem.is_recovering():
 		# Start mid-gait (left lifting, right landing) so motion begins at once,
 		# not with the left foot sitting planted on foot1.
 		_walk_frames = _STRIDE

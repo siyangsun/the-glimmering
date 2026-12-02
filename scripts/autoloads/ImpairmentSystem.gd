@@ -4,10 +4,10 @@ const EAR_SPEED_MODIFIER: float = 0.55
 const SHIELD_FACTOR: float = 0.2  # damage multiplier when eye/nose is shielded (shared by DrownMeter)
 
 const EAR_NOSE_THRESHOLD: float = 0.90
-const EYE_DAMAGE_PER_FORCE: float = 18.0
+const EYE_DAMAGE_PER_FORCE: float = 12.6
 const EYE_TALL_BONUS: float = 1.0  # extra eye damage scaling with wave height / player height
 const EYE_STAGGER_MULT: float = 1.5  # extra eye damage while knocked down
-const EYE_SPRAY_PER_METRE: float = 16.0  # light eye damage from waves too small for a full splash
+const EYE_SPRAY_PER_METRE: float = 11.2  # light eye damage from waves too small for a full splash
 const EYE_MAX: float = 100.0
 # Splash damage eases in with distance from shore.
 const EYE_EARLY_MULT: float = 0.35  # share of full splash damage at the shoreline

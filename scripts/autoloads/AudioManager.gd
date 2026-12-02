@@ -66,6 +66,7 @@ var _rub_eyes_player: AudioStreamPlayer = null
 # Continuous plunge loop while an ear is clogged.
 const _EAR_PLUNGE_GAIN: float = -10.0
 var _ear_plunge_player: AudioStreamPlayer = null
+var _was_down: bool = false
 
 # ── Wet footstep loop ────────────────────────────────────────────────────────
 var gain_wetwalking: float = -4.0
@@ -166,6 +167,9 @@ func _start_waves_ambience() -> void:
 	_ambience_player.play()
 
 func _process(delta: float) -> void:
+	if StaggerSystem.is_knocked_down != _was_down:  # plunge loop follows the knock-down
+		_was_down = StaggerSystem.is_knocked_down
+		_update_ear_plunge()
 	if not GameManager.is_playing:
 		return
 	_crash_timer -= delta
@@ -442,7 +446,7 @@ func _update_gurgling(delta: float) -> void:
 	_gurgling_player.volume_db = _gurgling_vol
 
 func _update_wetwalking(delta: float) -> void:
-	var walking: bool = Input.is_action_pressed(&"walk_forward") and not StaggerSystem.is_knocked_down
+	var walking: bool = Input.is_action_pressed(&"walk_forward") and not StaggerSystem.is_knocked_down and not StaggerSystem.is_recovering()
 	var target_vol: float = gain_wetwalking if walking else -80.0
 	if _wetwalking_vol < target_vol:
 		_wetwalking_vol = minf(_wetwalking_vol + _WETWALKING_FADE_RATE * delta, target_vol)
@@ -493,11 +497,11 @@ func _on_impairment_changed(type: StringName, _state: bool) -> void:
 		_update_ear_filter()
 		_update_ear_plunge()
 
-# Loop plunge / plunge2 back to back at -10 dB while either ear is clogged.
+# Loop plunge / plunge2 back to back at -10 dB while an ear is clogged and we're knocked down.
 func _update_ear_plunge() -> void:
 	var left: bool  = ImpairmentSystem.left_ear_impaired
 	var right: bool = ImpairmentSystem.right_ear_impaired
-	var clogged: bool = left or right
+	var clogged: bool = (left or right) and StaggerSystem.is_knocked_down
 
 	# Pan the clog sound to the clogged ear (centred when both).
 	var plunge: int = AudioServer.get_bus_index(_PLUNGE_BUS)

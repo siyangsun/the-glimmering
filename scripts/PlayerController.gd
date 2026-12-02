@@ -49,7 +49,7 @@ func _process(delta: float) -> void:
 		# Still shuffle forward at greatly reduced speed
 		elif Input.is_action_pressed(&"walk_forward"):
 			GameManager.advance(BASE_SPEED * KNOCKED_SPEED_MULT * delta)
-	else:
+	elif not StaggerSystem.is_recovering():
 		if Input.is_action_pressed(&"walk_forward"):
 			speed = BASE_SPEED * ImpairmentSystem.get_speed_modifier() * _water_drag()
 			GameManager.advance(speed * delta)
