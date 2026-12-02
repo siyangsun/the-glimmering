@@ -2,7 +2,7 @@ extends Node
 
 const GOAL_DISTANCE: float = 100.0
 const WATER_LEVEL_MAX: float = 2.0  # metres deep at 100m from shore
-const KNOCKBACK_SCALE: float = 0.6
+const KNOCKBACK_SCALE: float = 0.3
 const ARRIVAL_DELAY: float = 11.0   # seconds after crossing 100m before ending
 const STILL_DELAY: float = 60.0     # seconds without walking before the "still" ending
 # Pocket stones drag you down: full depth is reached this near shore, then holds.
