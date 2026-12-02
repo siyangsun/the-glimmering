@@ -7,7 +7,7 @@ const ARRIVAL_DELAY: float = 11.0   # seconds after crossing 100m before ending
 const STILL_DELAY: float = 60.0     # seconds without walking before the "still" ending
 # Pocket stones drag you down: full depth is reached this near shore, then holds.
 const STONES_DEPTH_DISTANCE: float = 50.0
-const LIGHTHOUSE_DIST: float = 60.0  # reaching this once lights the lighthouse for good
+const LIGHTHOUSE_DIST: float = 60.0  # the stopped watch shows the lighthouse beam from here out
 const SUNBEAM_TIME: float = 45.0     # still in the shallows at this point in the run: a sunbeam comes out
 const SUNBEAM_SHORE_DIST: float = 10.0
 const SUNBEAM_FADE_DIST: float = 50.0  # the sunbeam fades out completely by here
@@ -31,7 +31,6 @@ var is_playing: bool = false
 var ending_counts: Dictionary = {}   # StringName ending -> times reached (persisted)
 var ending_streak: int = 0           # consecutive runs ending the same way as the last one
 var last_ending: StringName = &""
-var lighthouse_lit: bool = false     # meta unlock (persisted)
 var sunbeam_active: bool = false     # this run only: easter egg for standing still at the shore
 var run_time: float = 0.0            # seconds of play in this run
 var _arrival_stinger_played: bool = false
@@ -47,9 +46,6 @@ func _process(delta: float) -> void:
 	if not is_playing:
 		return
 	run_time += delta
-	if not lighthouse_lit and distance >= LIGHTHOUSE_DIST:
-		lighthouse_lit = true
-		_save()
 	_still_time = 0.0 if Input.is_action_pressed(&"walk_forward") else _still_time + delta
 	if not sunbeam_active and distance < SUNBEAM_SHORE_DIST and run_time >= SUNBEAM_TIME:
 		sunbeam_active = true
@@ -125,14 +121,11 @@ func _load() -> void:
 	if cfg.has_section("endings"):
 		for k: String in cfg.get_section_keys("endings"):
 			ending_counts[StringName(k)] = cfg.get_value("endings", k, 0)
-	# Anyone who has already arrived has been past the lighthouse distance.
-	lighthouse_lit = cfg.get_value("progress", "lighthouse", ending_counts.has(&"arrival"))
 
 func _save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "last_ending", String(last_ending))
 	cfg.set_value("progress", "streak", ending_streak)
-	cfg.set_value("progress", "lighthouse", lighthouse_lit)
 	for k: StringName in ending_counts:
 		cfg.set_value("endings", String(k), ending_counts[k])
 	cfg.save(SAVE_PATH)

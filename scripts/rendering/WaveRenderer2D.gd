@@ -155,7 +155,7 @@ func _process(delta: float) -> void:
 	if GameManager.sunbeam_active and GameManager.distance < GameManager.SUNBEAM_FADE_DIST:
 		beam_target = 1.0 - GameManager.distance / GameManager.SUNBEAM_FADE_DIST
 		_beam_color = _SUN_COLOR
-	elif GameManager.lighthouse_lit and GameManager.distance >= GameManager.LIGHTHOUSE_DIST:
+	elif ItemManager.is_enabled(&"stoppedwatch") and GameManager.distance >= GameManager.LIGHTHOUSE_DIST:
 		beam_target = 1.0
 		_beam_color = _LIGHTHOUSE_COLOR
 	_beam_strength = move_toward(_beam_strength, beam_target, _BEAM_FADE_IN * delta)
