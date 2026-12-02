@@ -104,6 +104,7 @@ const _BEAM_MIN_DIST: float    = 6.0   # metres; nearer waves need no help
 const _BEAM_FADE_IN: float     = 0.25  # per second, when first unlocked
 
 var _beam_strength: float = 0.0
+var _sun_in: float = 0.0  # sunbeam fade-in, separate from its distance fade
 var _beam_color: Color = _LIGHTHOUSE_COLOR
 
 var _ripples: Array = []
@@ -152,8 +153,12 @@ func _process(delta: float) -> void:
 		i -= 1
 	_update_ripples(delta)
 	var beam_target: float = 0.0
-	if GameManager.sunbeam_active and GameManager.distance < GameManager.SUNBEAM_FADE_DIST:
+	var sun_on: bool = GameManager.sunbeam_active and GameManager.distance < GameManager.SUNBEAM_FADE_DIST
+	_sun_in = move_toward(_sun_in, 1.0 if sun_on else 0.0, _BEAM_FADE_IN * delta)
+	if sun_on:
+		# Sits at its full height from the start and fades in; only distance moves it.
 		beam_target = 1.0 - GameManager.distance / GameManager.SUNBEAM_FADE_DIST
+		_beam_strength = beam_target
 		_beam_color = _SUN_COLOR
 	elif ItemManager.is_enabled(&"stoppedwatch") and GameManager.distance >= GameManager.LIGHTHOUSE_DIST:
 		beam_target = 1.0
@@ -299,7 +304,7 @@ func _draw_sand(vw: float, vh: float) -> void:
 
 # Log-shaped fade: holds its glow through the shallows, then drops away toward 50m.
 func _sun_brightness() -> float:
-	return log(1.0 + _SUN_LOG_K * _beam_strength) / log(1.0 + _SUN_LOG_K)
+	return log(1.0 + _SUN_LOG_K * _beam_strength) / log(1.0 + _SUN_LOG_K) * _sun_in
 
 # Faint blurry ball over the sunbeam's spot. It sinks toward the horizon and fades
 # with the beam (both follow _beam_strength), so it sets as you wade out.
