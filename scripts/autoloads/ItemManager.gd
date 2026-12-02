@@ -33,6 +33,11 @@ const CATALOG: Dictionary = {
 		"sprite": "res://assets/sprites/stoppedwatch.png",
 		"requires": {&"arrival": 1},  # endings reached before it can wash ashore
 	},
+	&"lostboots": {
+		"name": "lost boots",
+		"description": "makes it easier to walk through all this",
+		"sprite": "res://assets/sprites/lostboots.png",
+	},
 	&"conch": {
 		"name": "conch shell",
 		"description": "sounds like somebody's in there",
@@ -48,6 +53,7 @@ var enabled:   Array[StringName] = []
 
 func _ready() -> void:
 	_load()
+	_sync_walk_key()
 
 func is_collected(id: StringName) -> bool:
 	# "always_available" items sit in the lost and found from the start and never
@@ -67,6 +73,18 @@ func set_enabled(id: StringName, state: bool) -> void:
 		enabled.append(id)
 	elif not state:
 		enabled.erase(id)
+	if id == &"lostboots":
+		_sync_walk_key()
+
+# Without the boots, W doesn't walk: only clicking the feet does.
+func _sync_walk_key() -> void:
+	var w := InputEventKey.new()
+	w.physical_keycode = KEY_W
+	var has: bool = InputMap.action_has_event(&"walk_forward", w)
+	if is_enabled(&"lostboots") and not has:
+		InputMap.action_add_event(&"walk_forward", w)
+	elif not is_enabled(&"lostboots") and has:
+		InputMap.action_erase_event(&"walk_forward", w)
 
 func pick_for_spawn() -> StringName:
 	# Only spawn items not already in the lost and found. Items flagged
