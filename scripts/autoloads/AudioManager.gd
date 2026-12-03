@@ -85,7 +85,10 @@ var _gurgling_vol: float = -80.0
 # Ear clog — low-pass + panner live on a dedicated "World" bus that all world
 # audio routes through. The plunge gets its own bus so it can localise to the
 # *clogged* ear rather than being routed to the clear one like everything else.
-const _EAR_LP_CUTOFF: float = 400.0
+const _EAR_LP_CUTOFF: float = 300.0
+const _EAR_LP_RESONANCE: float = 0.8   # a bit of ringing makes the muffle read clearly
+const _UNCLOG_GAIN: float = 3.0         # dB extra on the wet smack that unclogs an ear
+const _EAR_CLOG_GAIN: float = 4.0      # dB on the world bus while an ear is clogged
 const _WORLD_BUS: StringName  = &"World"
 const _PLUNGE_BUS: StringName = &"EarPlunge"
 var _ear_lp_idx: int = -1
@@ -249,8 +252,9 @@ func fade_rub_eyes(duration: float) -> void:
 # clogged. Left ear plays as-is; right ear is imaged to the right side.
 func play_ear_smack(is_right_ear: bool, was_wet: bool) -> void:
 	var stream: AudioStream = _SMACKEAR_WET if was_wet else _SMACKEAR
+	var vol: float = gain_impairment + (_UNCLOG_GAIN if was_wet else 0.0)
 	if not is_right_ear:
-		_play(stream, gain_impairment, false)
+		_play(stream, vol, false)
 		return
 	# Right ear: route through a temporary panned bus, freed when the sound ends.
 	var bus_name := StringName("EarSmack_%d" % [randi()])
@@ -263,7 +267,7 @@ func play_ear_smack(is_right_ear: bool, was_wet: bool) -> void:
 	AudioServer.add_bus_effect(bus_idx, pan)
 	var player := AudioStreamPlayer.new()
 	player.stream = stream
-	player.volume_db = gain_impairment
+	player.volume_db = vol
 	player.bus = bus_name
 	player.finished.connect(func() -> void:
 		AudioServer.remove_bus(AudioServer.get_bus_index(bus_name))
@@ -465,6 +469,7 @@ func _setup_ear_filter() -> void:
 	AudioServer.set_bus_send(world, &"Master")
 	var lp := AudioEffectLowPassFilter.new()
 	lp.cutoff_hz = _EAR_LP_CUTOFF
+	lp.resonance = _EAR_LP_RESONANCE
 	AudioServer.add_bus_effect(world, lp)
 	_ear_lp_idx = AudioServer.get_bus_effect_count(world) - 1
 	AudioServer.set_bus_effect_enabled(world, _ear_lp_idx, false)
@@ -536,6 +541,7 @@ func _update_ear_filter() -> void:
 	var world: int = AudioServer.get_bus_index(_WORLD_BUS)
 	var left: bool  = ImpairmentSystem.left_ear_impaired
 	var right: bool = ImpairmentSystem.right_ear_impaired
+	AudioServer.set_bus_volume_db(world, _EAR_CLOG_GAIN if left or right else 0.0)
 	if left and right:
 		# Both clogged: muffle everything, stay centered.
 		AudioServer.set_bus_effect_enabled(world, _ear_lp_idx, true)
