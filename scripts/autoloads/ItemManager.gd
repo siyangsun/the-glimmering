@@ -31,6 +31,7 @@ const CATALOG: Dictionary = {
 		"name": "stopped watch",
 		"description": "the hands haven't moved in a while",
 		"sprite": "res://assets/sprites/stoppedwatch.png",
+		"world_scale": 0.5,  # drawn at half size floating in the ocean
 		"requires": {&"arrival": 1},  # endings reached before it can wash ashore
 	},
 	&"lostboots": {

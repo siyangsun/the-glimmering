@@ -22,6 +22,7 @@ var distance_from_shore: float = 0.0
 var lateral: float             = 0.0   # world x offset in metres
 
 var _tex: Texture2D    = null
+var _world_scale: float = 1.0
 var _bob_phase: float  = 0.0
 var _collected: bool   = false
 var _visible_now: bool = false
@@ -40,6 +41,7 @@ func _ready() -> void:
 func _build_visual() -> void:
 	var catalog: Dictionary = ItemManager.CATALOG
 	if item_id in catalog:
+		_world_scale = catalog[item_id].get("world_scale", 1.0)
 		var tex_path: String = catalog[item_id]["sprite"]
 		if ResourceLoader.exists(tex_path):
 			_tex = load(tex_path)
@@ -67,7 +69,7 @@ func _process(delta: float) -> void:
 	var sy: float = WavePhysics.project_screen_y(world_y, dist, eye_y, horizon_px, focal)
 	var sx: float = vp.x * 0.5 + ((lateral - GameManager.cam_x) / dist) * focal
 	_screen_pos = Vector2(sx, sy)
-	_screen_h   = ITEM_WORLD_H * focal / dist
+	_screen_h   = ITEM_WORLD_H * _world_scale * focal / dist
 	_visible_now = true
 
 	queue_redraw()
