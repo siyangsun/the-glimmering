@@ -9,6 +9,10 @@ const RECOVERY_TIME: float = 1.0  # seconds after standing: no stagger gain, no 
 var is_knocked_down: bool = false
 var recovery_left: float = 0.0
 
+# Knocked down with the water above our reduced height: fully under.
+func is_underwater_down() -> bool:
+	return is_knocked_down and GameManager.player_height() < GameManager.water_level()
+
 func is_recovering() -> bool:
 	return recovery_left > 0.0
 

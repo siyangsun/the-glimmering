@@ -4,10 +4,10 @@ const EAR_SPEED_MODIFIER: float = 0.55
 const SHIELD_FACTOR: float = 0.2  # damage multiplier when eye/nose is shielded (shared by DrownMeter)
 
 const EAR_NOSE_THRESHOLD: float = 0.90
-const EYE_DAMAGE_PER_FORCE: float = 12.6
+const EYE_DAMAGE_PER_FORCE: float = 10.5
 const EYE_TALL_BONUS: float = 1.0  # extra eye damage scaling with wave height / player height
 const EYE_STAGGER_MULT: float = 1.5  # extra eye damage while knocked down
-const EYE_SPRAY_PER_METRE: float = 11.2  # light eye damage from waves too small for a full splash
+const EYE_SPRAY_PER_METRE: float = 9.5  # light eye damage from waves too small for a full splash
 const EYE_MAX: float = 100.0
 # Splash damage eases in with distance from shore.
 const EYE_EARLY_MULT: float = 0.35  # share of full splash damage at the shoreline
@@ -41,6 +41,14 @@ func _ready() -> void:
 	SignalBus.game_reset.connect(reset)
 
 func _process(delta: float) -> void:
+	# Knocked down fully under: eyes shut at 100% and ears and nose clogged (the nose
+	# starts the drown fill) until we stand up. Rubbing and clearing can't help here.
+	if StaggerSystem.is_underwater_down():
+		eyes_value = EYE_MAX
+		if not left_ear_impaired:  _set_impairment(&"left_ear", true)
+		if not right_ear_impaired: _set_impairment(&"right_ear", true)
+		if not nose_impaired:      _set_impairment(&"nose", true)
+		return
 	if eyes_wiping and eyes_value > 0.0:
 		eyes_value = maxf(eyes_value - EYE_WIPE_RATE * delta, 0.0)
 	# Rain keeps the eyes wet — no passive recovery while the rainstick is out.
@@ -88,6 +96,8 @@ func _on_wave_hit(wave_data: WaveData) -> void:
 			_set_impairment(&"right_ear", true)
 
 func _on_action_performed(action: StringName) -> void:
+	if StaggerSystem.is_underwater_down():
+		return
 	match action:
 		&"wipe_eyes": pass  # drains gradually via eyes_wiping in _process
 		&"blow_nose":  _set_impairment(&"nose", false)

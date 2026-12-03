@@ -1,7 +1,6 @@
 extends Node
 
 const BASE_SPEED: float = 1.2           # m/s on dry land / very shallow water
-const KNOCKED_SPEED_MULT: float = 0.20  # 80% speed reduction when down
 
 # Speed when fully submerged (water_level >= player height).
 # Linear interpolation between BASE_SPEED and this value as depth increases.
@@ -43,12 +42,9 @@ func _process(delta: float) -> void:
 	if OS.is_debug_build() and Input.is_key_pressed(KEY_SHIFT) and Input.is_action_pressed(&"walk_forward"):  # dev sprint: shift only counts while walking
 		GameManager.advance(10.0 * delta)
 	elif StaggerSystem.is_knocked_down:
-		# W stands you up when knocked down
+		# Walk press stands you up when knocked down; no moving until then
 		if Input.is_action_just_pressed(&"walk_forward"):
 			StaggerSystem.stand_up()
-		# Still shuffle forward at greatly reduced speed
-		elif Input.is_action_pressed(&"walk_forward"):
-			GameManager.advance(BASE_SPEED * KNOCKED_SPEED_MULT * delta)
 	elif not StaggerSystem.is_recovering():
 		if Input.is_action_pressed(&"walk_forward"):
 			speed = BASE_SPEED * ImpairmentSystem.get_speed_modifier() * _water_drag()
