@@ -8,10 +8,8 @@ func _ready() -> void:
 	mat.shader = preload("res://assets/shaders/eye_splash.gdshader")
 	material = mat
 
-# Droplets hide while the eyes are shut (above 99%) and return once we dip below.
-const _HIDE_ABOVE: float = 99.0
-
+# Droplets hide only while the eyes are fully shut (100%, same as the dark filter).
 func _process(_delta: float) -> void:
 	var v: float = ImpairmentSystem.eyes_value
 	(material as ShaderMaterial).set_shader_parameter(
-		&"wet_amount", 0.0 if v > _HIDE_ABOVE else v / ImpairmentSystem.EYE_MAX)
+		&"wet_amount", 0.0 if v >= ImpairmentSystem.EYE_MAX else v / ImpairmentSystem.EYE_MAX)
