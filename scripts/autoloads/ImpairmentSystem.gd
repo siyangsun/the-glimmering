@@ -21,6 +21,11 @@ var eyes_value: float = 0.0
 var eyes_shielded: bool = false
 var eyes_wiping: bool = false
 var nose_shielded: bool = false
+# Shut tight: fully damaged, or knocked down under the water. The second case ends the
+# moment we stand; eyes_value itself isn't touched by it.
+var eyes_shut: bool:
+	get:
+		return eyes_value >= EYE_MAX or StaggerSystem.is_underwater_down()
 var eyes_impaired: bool:
 	get:
 		return eyes_value > 0.0
@@ -41,10 +46,9 @@ func _ready() -> void:
 	SignalBus.game_reset.connect(reset)
 
 func _process(delta: float) -> void:
-	# Knocked down fully under: eyes shut at 100% and ears and nose clogged (the nose
-	# starts the drown fill) until we stand up. Rubbing and clearing can't help here.
+	# Knocked down fully under: eyes shut and ears and nose clogged (the nose starts
+	# the drown fill) until we stand up. Rubbing and clearing can't help here.
 	if StaggerSystem.is_underwater_down():
-		eyes_value = EYE_MAX
 		if not left_ear_impaired:  _set_impairment(&"left_ear", true)
 		if not right_ear_impaired: _set_impairment(&"right_ear", true)
 		if not nose_impaired:      _set_impairment(&"nose", true)

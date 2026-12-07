@@ -10,6 +10,5 @@ func _ready() -> void:
 
 # Droplets hide only while the eyes are fully shut (100%, same as the dark filter).
 func _process(_delta: float) -> void:
-	var v: float = ImpairmentSystem.eyes_value
 	(material as ShaderMaterial).set_shader_parameter(
-		&"wet_amount", 0.0 if v >= ImpairmentSystem.EYE_MAX else v / ImpairmentSystem.EYE_MAX)
+		&"wet_amount", 0.0 if ImpairmentSystem.eyes_shut else ImpairmentSystem.eyes_value / ImpairmentSystem.EYE_MAX)

@@ -258,7 +258,7 @@ func _process(delta: float) -> void:
 		AudioManager.fade_rub_eyes(0.2)
 	_eyes_wiping_prev = wiping
 
-	var shut: bool = _eyes_reg.held or _nose_reg.held or ImpairmentSystem.eyes_value >= ImpairmentSystem.EYE_MAX
+	var shut: bool = _eyes_reg.held or _nose_reg.held or ImpairmentSystem.eyes_shut
 	if shut == _eyes_shut:
 		return
 	_eyes_shut = shut

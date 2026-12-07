@@ -19,7 +19,7 @@ func _process(delta: float) -> void:
 	var amount: float = clampf((eyes_pct - _WOBBLE_START) / (1.0 - _WOBBLE_START), 0.0, 1.0)
 	# Watery eyes darken the screen gradually (eased, capped at half darkness);
 	# fully shut eyes (100%) go to full darkness.
-	var shut: bool = ImpairmentSystem.eyes_value >= ImpairmentSystem.EYE_MAX
+	var shut: bool = ImpairmentSystem.eyes_shut
 	var target: float = 1.0 if shut else _WATERY_DARK_MAX * eyes_pct * eyes_pct
 	_dark = move_toward(_dark, target, 3.0 * delta)
 	visible = amount > 0.001 or _dark > 0.001
