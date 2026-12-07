@@ -74,9 +74,28 @@ func _ready() -> void:
 	add_child(pause)
 	SignalBus.game_ended.connect(_on_game_ended)
 	SignalBus.wave_hit.connect(_on_wave_hit_flash)
+	SignalBus.coughed.connect(func() -> void: _cough_left = COUGH_TIME)
+	SignalBus.knocked_down.connect(func() -> void: _cough_left = COUGH_TIME)  # same heave
 	_show_intro()
 
-func _process(_delta: float) -> void:
+# Cough heave: the whole screen bobs up and down, slowly, easing out.
+const COUGH_TIME: float = 1.6
+const COUGH_HZ: float = 2.2      # bobs per second; kept slow
+const COUGH_PX: float = 18.0
+var _cough_left: float = 0.0
+
+func _shake_screen(delta: float) -> void:
+	var y: float = 0.0
+	if _cough_left > 0.0:
+		_cough_left = maxf(_cough_left - delta, 0.0)
+		y = sin((COUGH_TIME - _cough_left) * COUGH_HZ * TAU) * COUGH_PX * (_cough_left / COUGH_TIME)
+	# Only the world stack (below the post-process at 8) moves; HUD and shaders stay put.
+	for child: Node in get_children():
+		if child is CanvasLayer and (child as CanvasLayer).layer < 8:
+			(child as CanvasLayer).offset.y = y
+
+func _process(delta: float) -> void:
+	_shake_screen(delta)
 	if not GameManager.is_playing:
 		return
 	_update_item_spawns()

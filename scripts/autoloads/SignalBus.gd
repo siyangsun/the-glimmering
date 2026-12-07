@@ -8,3 +8,5 @@ signal action_hovered(action: StringName, over: bool)        # cursor entered/le
 signal game_ended(ending: StringName)
 signal game_reset
 signal foot_landed(is_left: bool)
+signal knocked_down  # a wave put us on the ground
+signal coughed  # a coughing recovery sound played

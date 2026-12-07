@@ -44,3 +44,4 @@ func reset() -> void:
 
 func _knock_down() -> void:
 	is_knocked_down = true
+	SignalBus.knocked_down.emit()
