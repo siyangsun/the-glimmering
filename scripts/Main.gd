@@ -42,6 +42,10 @@ const FADE_TIME: float = 0.3  # menu screens fade in and out
 const FONT_REGULAR: Font = preload("res://assets/fonts/texgyrepagella-regular.otf")
 const FONT_ITALIC: Font = preload("res://assets/fonts/texgyrepagella-italic.otf")
 
+# "CLAIMED" tag on equipped lost and found items: Cutive Mono (SIL OFL), a typewriter face.
+const CLAIMED_COLOR: Color = Color(0.55, 0.7, 0.72)
+const FONT_CLAIMED: Font = preload("res://assets/fonts/CutiveMono-Regular.ttf")
+
 const FloatingItem = preload("res://scripts/world/FloatingItem.gd")
 const PaperBoat = preload("res://scripts/world/PaperBoat.gd")
 const PauseMenu = preload("res://scripts/ui/PauseMenu.gd")
@@ -350,11 +354,13 @@ func _show_lost_and_found() -> void:
 	title.add_theme_font_size_override(&"font_size", 28)
 	root.add_child(title)
 
-	var list := VBoxContainer.new()
+	var list := GridContainer.new()
+	list.columns = 3
 	list.set_anchors_preset(Control.PRESET_CENTER)
 	list.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	list.grow_vertical = Control.GROW_DIRECTION_BOTH
-	list.add_theme_constant_override(&"separation", 8)
+	list.add_theme_constant_override(&"h_separation", 48)
+	list.add_theme_constant_override(&"v_separation", 28)
 	root.add_child(list)
 
 	var has_items: bool = false
@@ -441,17 +447,35 @@ func _build_laf_entry(id: StringName, font: Font) -> Button:
 	desc_label.modulate = Color(0.7, 0.7, 0.7)
 	row.add_child(desc_label)
 
-	var check := CheckBox.new()
-	check.button_pressed = row.button_pressed
-	check.position = Vector2(LAF_ROW_SIZE.x - 44.0, 20.0)
-	check.scale = Vector2(1.3, 1.3)
-	check.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	check.focus_mode = Control.FOCUS_NONE
-	row.add_child(check)
+	# Rubber-stamp look: boxed, slightly crooked, a little faded.
+	var claimed := PanelContainer.new()
+	var stamp_box := StyleBoxFlat.new()
+	stamp_box.bg_color = Color(CLAIMED_COLOR, 0.06)
+	stamp_box.set_border_width_all(2)
+	stamp_box.border_color = CLAIMED_COLOR
+	stamp_box.set_corner_radius_all(3)
+	stamp_box.set_content_margin_all(5.0)
+	stamp_box.content_margin_left = 10.0
+	stamp_box.content_margin_right = 10.0
+	claimed.add_theme_stylebox_override(&"panel", stamp_box)
+	claimed.visible = row.button_pressed
+	claimed.position = Vector2(LAF_ROW_SIZE.x - 170.0, 16.0)
+	claimed.rotation_degrees = -6.0
+	claimed.modulate.a = 0.85
+	claimed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	claimed.resized.connect(func() -> void: claimed.pivot_offset = claimed.size * 0.5)
+	var stamp_text := Label.new()
+	stamp_text.text = "CLAIMED"
+	stamp_text.add_theme_font_override(&"font", FONT_CLAIMED)
+	stamp_text.add_theme_font_size_override(&"font_size", 21)
+	stamp_text.add_theme_color_override(&"font_color", CLAIMED_COLOR)
+	stamp_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	claimed.add_child(stamp_text)
+	row.add_child(claimed)
 
 	row.toggled.connect(func(on: bool) -> void:
 		ItemManager.set_enabled(id, on)
-		check.set_pressed_no_signal(on))
+		claimed.visible = on)
 
 	return row
 
