@@ -60,6 +60,18 @@ var _wetcoffin: Array[AudioStream]
 var _ambience_player: AudioStreamPlayer
 var _drip: AudioStreamWAV = _make_drip()
 var _conch_player: AudioStreamPlayer
+var _ring_player: AudioStreamPlayer
+var _ring_vol: float = -80.0
+
+# Ear ringing: an 8 kHz triangle wave over violet noise, rising once the
+# drown meter passes the point where the hand starts to shake.
+const _RING_MIX_RATE: int = 44100
+const _RING_TONE_HZ: float = 8000.0
+const _RING_TONE_LEVEL: float = 0.55  # triangle wave amplitude
+const _RING_NOISE_LEVEL: float = 0.35 # violet noise amplitude
+const _RING_DB_START: float = -41.0
+const _RING_DB_FULL: float = -21.0
+const _RING_FADE_DB_PER_S: float = 30.0
 var _elegy_player: AudioStreamPlayer = null
 var _rub_eyes_player: AudioStreamPlayer = null
 
@@ -136,6 +148,11 @@ func _ready() -> void:
 	_start_waves_ambience()
 	_start_wetwalking()
 	_start_gurgling()
+	_ring_player = AudioStreamPlayer.new()
+	_ring_player.stream = _make_ringing()
+	_ring_player.volume_db = -80.0
+	_ring_player.bus = _setup_ring_bus()
+	add_child(_ring_player)
 	_conch_player = AudioStreamPlayer.new()
 	_conch_player.stream = _HELLO
 	_conch_player.volume_db = gain_surreal
@@ -170,6 +187,7 @@ func _start_waves_ambience() -> void:
 	_ambience_player.play()
 
 func _process(delta: float) -> void:
+	_update_ringing(delta)
 	if StaggerSystem.is_knocked_down != _was_down:  # plunge loop follows the knock-down
 		_was_down = StaggerSystem.is_knocked_down
 		_update_ear_plunge()
@@ -197,6 +215,7 @@ func _process(delta: float) -> void:
 		_was_high_drown = true
 	if _prev_drown >= 0.8 and drown < 0.8:
 		_play(_pick(_wetcoffin), gain_surreal + 10.0, true)
+		SignalBus.coughed.emit()
 	if _prev_drown >= 0.6 and drown < 0.6:
 		play_surreal_coffin()
 	if _prev_drown > 0.0 and drown == 0.0:
@@ -276,6 +295,63 @@ func play_ear_smack(is_right_ear: bool, was_wet: bool) -> void:
 	add_child(player)
 	player.play()
 
+# Own bus for the ringing: reverb, then straight to Master, so the ear clog filter
+# (on the world bus) never touches it. We hear it even with both ears clogged.
+func _setup_ring_bus() -> StringName:
+	AudioServer.add_bus()
+	var idx: int = AudioServer.bus_count - 1
+	AudioServer.set_bus_name(idx, &"Ringing")
+	AudioServer.set_bus_send(idx, &"Master")
+	var rev := AudioEffectReverb.new()
+	rev.room_size = 0.85
+	rev.damping = 0.35
+	rev.wet = 0.4
+	rev.dry = 0.8
+	AudioServer.add_bus_effect(idx, rev)
+	return &"Ringing"
+
+func _update_ringing(delta: float) -> void:
+	var start: float = CursorManager.SHAKE_START  # same point the hand starts to shake
+	var t: float = clampf((DrownMeter.value - start) / (1.0 - start), 0.0, 1.0) if GameManager.is_playing else 0.0
+	var target: float = lerpf(_RING_DB_START, _RING_DB_FULL, sqrt(t)) if t > 0.0 else -80.0
+	_ring_vol = move_toward(_ring_vol, target, _RING_FADE_DB_PER_S * delta)
+	_ring_player.volume_db = _ring_vol
+	if _ring_vol > -79.0 and not _ring_player.playing:
+		_ring_player.play()
+	elif _ring_vol <= -79.0 and _ring_player.playing:
+		_ring_player.stop()
+
+# Synthesised: 2s of 8 kHz triangle wave plus violet noise (differentiated white noise).
+# 2s holds a whole number of 8 kHz cycles at 44.1 kHz, so the loop is seamless.
+func _make_ringing() -> AudioStreamWAV:
+	var n: int = _RING_MIX_RATE * 2
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var white := PackedFloat32Array()
+	white.resize(n)
+	for i: int in n:
+		white[i] = rng.randf_range(-1.0, 1.0)
+	var violet := PackedFloat32Array()
+	violet.resize(n)
+	var violet_peak: float = 0.001
+	for i: int in n:
+		violet[i] = white[i] - white[posmod(i - 1, n)]
+		violet_peak = maxf(violet_peak, absf(violet[i]))
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i: int in n:
+		var phase: float = fposmod(float(i) * _RING_TONE_HZ / _RING_MIX_RATE, 1.0)
+		var tri: float = 4.0 * absf(phase - 0.5) - 1.0
+		var mix: float = tri * _RING_TONE_LEVEL + violet[i] / violet_peak * _RING_NOISE_LEVEL
+		data.encode_s16(i * 2, int(clampf(mix, -1.0, 1.0) * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = _RING_MIX_RATE
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = n
+	wav.data = data
+	return wav
+
 # Menu feedback: a soft water drip, lower and louder on click than on hover.
 # Straight to Master so a clogged ear doesn't muffle the UI; plays while paused.
 func play_menu_drip(clicked: bool) -> void:
@@ -310,7 +386,9 @@ func play_impairment_gurgle() -> void:   _play(_GURGLE, gain_impairment + 5.0, t
 func play_impairment_plunged() -> void:  _play(_pick(_plunged), gain_impairment, true)
 func play_impairment_breath() -> void:   _play(_DEEP_BREATH, gain_impairment + 5.0, true)
 
-func play_surreal_coffin() -> void:      _play(_pick(_coffin), gain_surreal + 5.0, true)
+func play_surreal_coffin() -> void:
+	_play(_pick(_coffin), gain_surreal + 5.0, true)
+	SignalBus.coughed.emit()
 func play_surreal_somebody() -> void:    _play(_SOMEBODY, gain_surreal, true)
 func play_surreal_weird() -> void:       _play(_WEIRD_SOUND, gain_surreal, true)
 func play_surreal_ringing() -> void:     _play(_STRANGE_RINGING, gain_surreal, true)
