@@ -9,4 +9,5 @@ signal game_ended(ending: StringName)
 signal game_reset
 signal foot_landed(is_left: bool)
 signal knocked_down  # a wave put us on the ground
+signal moment_reached(moment: StringName)  # a story beat; AudioManager keys stingers off it
 signal coughed  # a coughing recovery sound played

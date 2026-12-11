@@ -51,6 +51,14 @@ const _SOMETHING_GOOD:    AudioStream = preload("res://assets/audio/something go
 const _THINGS_ARENT_GOOD: AudioStream = preload("res://assets/audio/things arent good.mp3")
 const _YOU_DARE_RETURN:   AudioStream = preload("res://assets/audio/you dare return.mp3")
 
+# Stingers, keyed by the moment that triggers them (SignalBus.moment_reached).
+# A new stinger is one line here plus an emit where the moment happens.
+const STINGERS: Dictionary = {
+	&"item_collected": _SOMETHING_GOOD,
+	&"arrival_reached": _THINGS_ARENT_GOOD,
+	&"returned": _YOU_DARE_RETURN,  # nothing emits this yet
+}
+
 # ── Grouped pools (populated in _ready to avoid 4.3 const-array issues) ────
 var _gulls:     Array[AudioStream]
 var _plunged:   Array[AudioStream]
@@ -144,6 +152,7 @@ func _ready() -> void:
 	SignalBus.impairment_changed.connect(_on_impairment_changed)
 	SignalBus.game_reset.connect(reset)
 	SignalBus.action_performed.connect(_on_action_performed)
+	SignalBus.moment_reached.connect(_on_moment_reached)
 	_setup_ear_filter()
 	_start_waves_ambience()
 	_start_wetwalking()
@@ -393,9 +402,9 @@ func play_surreal_somebody() -> void:    _play(_SOMEBODY, gain_surreal, true)
 func play_surreal_weird() -> void:       _play(_WEIRD_SOUND, gain_surreal, true)
 func play_surreal_ringing() -> void:     _play(_STRANGE_RINGING, gain_surreal, true)
 
-func play_stinger_good() -> void:        _play(_SOMETHING_GOOD, gain_stingers, false)
-func play_stinger_bad() -> void:         _play(_THINGS_ARENT_GOOD, gain_stingers, false)
-func play_you_dare_return() -> void:     _play(_YOU_DARE_RETURN, gain_stingers, false)
+func _on_moment_reached(moment: StringName) -> void:
+	if STINGERS.has(moment):
+		_play(STINGERS[moment], gain_stingers, false)
 
 func play_elegy_loop() -> void:
 	if _elegy_player and is_instance_valid(_elegy_player):

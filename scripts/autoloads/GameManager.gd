@@ -54,7 +54,7 @@ func _process(delta: float) -> void:
 		SignalBus.game_ended.emit(&"still")
 	if distance >= GOAL_DISTANCE and not _arrival_stinger_played:
 		_arrival_stinger_played = true
-		AudioManager.play_stinger_bad()
+		SignalBus.moment_reached.emit(&"arrival_reached")
 		_arrival_timer = ARRIVAL_DELAY
 	if _arrival_timer > 0.0:
 		_arrival_timer -= delta

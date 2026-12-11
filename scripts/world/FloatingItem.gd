@@ -105,7 +105,7 @@ func _input(event: InputEvent) -> void:
 func _collect() -> void:
 	_collected = true
 	ItemManager.collect(item_id)
-	AudioManager.play_stinger_good()
+	SignalBus.moment_reached.emit(&"item_collected")
 	_play_grab()
 	var tween := create_tween()
 	tween.tween_property(self, "_pop_y", 26.0, 0.45).set_ease(Tween.EASE_OUT)
